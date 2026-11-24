@@ -1,0 +1,63 @@
+---
+title: "Ejercicio 5 - VISUALIZACIÓN MÉDICA"
+author: "Mario Álvarez Martínez"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+  pdf_document: default
+---
+```{r setup, include=FALSE}
+library(ggplot2)
+library(grid)
+set.seed(288)
+
+xvar <- c(rnorm(1500, mean = -1), rnorm(1500, mean = 1.5)) 
+yvar <- c(rnorm(1500, mean = 1), rnorm(1500, mean = 1.5)) 
+zvar <- as.factor(c(rep(1, 1500), rep(2, 1500))) 
+xy <- data.frame(xvar, yvar, zvar) 
+```
+```{r}
+ggplot(xy,aes(xvar,yvar))  + geom_point() + geom_rug(col="darkred",alpha=.1) 
+```
+```{r}
+scatter <- ggplot(xy, aes(x = xvar, y = yvar, colour = zvar)) + geom_point() +
+  scale_colour_manual(values = c("orange", "purple")) +
+  theme(legend.position = c(1, 1),
+        legend.justification = c(1, 1))
+scatter
+```
+```{r}
+den1 <- ggplot(xy, aes(x = xvar, fill = zvar)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = c("orange", "purple")) +
+  theme(legend.position = "none",
+        axis.title.x = element_blank(),
+        axis.text.x = element_blank())
+den1
+```
+```{r}
+den2 <- ggplot(xy, aes(x = yvar, fill = zvar)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = c("orange", "purple")) +
+  coord_flip() +
+  theme(legend.position = "none",
+        axis.title.y = element_blank(),
+        axis.text.y = element_blank())
+den2
+```
+```{r fig.width=8, fig.height=8}
+grafico_conjunto <- function() {
+  grid.newpage()
+  pushViewport(viewport(layout = grid.layout(4, 4)))
+  print(den1,    vp = viewport(layout.pos.row = 1,   layout.pos.col = 1:3))
+  print(scatter, vp = viewport(layout.pos.row = 2:4, layout.pos.col = 1:3))
+  print(den2,    vp = viewport(layout.pos.row = 2:4, layout.pos.col = 4))
+}
+
+grafico_conjunto()
+```
+```{r include=FALSE}
+pdf("grafico_conjunto.pdf", height = 8, width = 8)
+grafico_conjunto()
+dev.off()
+```

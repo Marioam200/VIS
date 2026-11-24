@@ -1,0 +1,33 @@
+---
+title: "Práctica 1 con Plotly - Scatter Plots interactivos"
+author: "Mario Álvarez Martínez"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+---
+```{r setup, include=FALSE}
+library(plotly)
+library(dplyr)
+```
+
+```{r}
+p <- plot_ly(mpg, x = ~cty, y = ~hwy)
+p1 <- p %>%
+  add_markers(alpha = 0.2,
+              color = I("orange"),
+              hoverinfo = "none",
+              showlegend = FALSE)
+p1
+```
+
+```{r}
+p1 %>%
+  group_by(cty, hwy) %>%
+  summarise(n = n()) %>%
+  add_markers(x = ~cty, y = ~hwy,
+              alpha = 0,
+              text = ~paste("n=", n),
+              hoverinfo = "text",
+              showlegend = FALSE) %>%
+  layout(title = "Consumo en ciudad vs carretera")
+```
