@@ -1,0 +1,59 @@
+---
+title: "Práctica 2 con Plotly - Dumbbell y Rangeslider"
+author: "Mario Álvarez Martínez"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+---
+```{r setup, include=FALSE}
+library(plotly)
+library(dplyr)
+library(quantmod)
+library(forcats)
+```
+
+## Ejercicio 1 - Dumbbell
+
+```{r}
+p <- mpg %>%
+  group_by(model) %>%
+  summarise(c = mean(cty), h = mean(hwy))
+
+p_ord <- p %>% mutate(model = fct_reorder(model, c))
+p_ord
+```
+
+```{r fig.height=9}
+plt <- plot_ly(p_ord) %>%   add_segments(x = ~c, xend = ~h,
+              y = ~model, yend = ~model,
+              color = I("grey"),
+              showlegend = FALSE)
+
+plt <- plt %>%
+add_markers(x = ~c, y = ~model, color = I("blue"), name = "mpg city") %>%
+add_markers(x = ~h, y = ~model, color = I("red"), name = "mpg highway")
+
+plt %>% layout(xaxis = list(title = "Miles per gallon"))
+```
+```{r}
+msft <- getSymbols("MSFT", auto.assign = F)
+
+dat <- as.data.frame(msft)
+
+dat$date <- index(msft)
+
+dat <- subset(dat, date >= "2016-01-01")
+
+names(dat) <- sub("^MSFT.", "", names(dat))
+head(dat)
+```
+
+```{r}
+p2 <- plot_ly(dat, x = ~date, y = ~Open, hoverinfo = "none") %>%
+  add_lines(line = list(width = 1)) %>%
+  layout(showlegend = FALSE,
+         xaxis = list(title = "Día"),
+         yaxis = list(title = "Precio"))
+
+p2 %>% rangeslider()
+```

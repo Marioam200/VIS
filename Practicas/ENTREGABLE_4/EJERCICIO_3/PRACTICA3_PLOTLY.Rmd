@@ -1,0 +1,104 @@
+---
+title: "Práctica 3 con Plotly - Mapas de España por provincias"
+author: "Mario Álvarez Martínez"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+---
+```{r setup, include=FALSE}
+library(plotly)
+library(dplyr)
+library(sf)
+library(rnaturalearth)
+library(rnaturalearthhires)
+knitr::opts_chunk$set(message = FALSE)
+```
+
+## Ejercicio 1 - Mapa de España por provincias
+
+```{r}
+spain <- ne_states(country = "Spain", returnclass = "sf")
+
+sin_prefijo <- c("Álava", "Asturias", "Cantabria", "Ceuta", "Guipúzcoa",
+                 "Islas Baleares", "La Rioja", "Melilla", "Navarra", "Vizcaya")
+minuscula <- c("Badajoz", "Barcelona", "Cáceres", "Cádiz", "Cuenca", "Gerona",
+               "Guadalajara", "Huesca", "Jaén", "La Coruña", "Málaga",
+               "Pontevedra", "Santa Cruz de Tenerife", "Sevilla", "Tarragona")
+
+spain$name_es <- case_when(
+  spain$name_es == "Madrid" ~ "Comunidad de Madrid",
+  spain$name_es == "Murcia" ~ "Región de Murcia",
+  spain$name_es %in% sin_prefijo ~ spain$name_es,
+  spain$name_es %in% minuscula ~ paste("provincia de", spain$name_es),
+  TRUE ~ paste("Provincia de", spain$name_es))
+
+spain$name_es <- factor(spain$name_es, levels = sort(unique(spain$name_es)))
+
+plot_ly(spain,
+        split = ~name_es,
+        text = ~name_es,
+        hoveron = "fills",
+        hoverinfo = "text")
+```
+
+## Ejercicio 2 - Choropleth: multas por incumplir el confinamiento
+
+```{r}
+datos <- read.csv2("personas_sancionados_dura.csv", encoding = "UTF-8")
+names(datos)[3] <- "provincia"
+datos <- subset(datos, provincia != "Gerona")
+datos$Sanciones <- formatC(datos$Sanciones, big.mark = ".", decimal.mark = ",", format = "d")
+datos$Sanciones <- as.numeric(as.character(datos$Sanciones)) * 1000
+
+spain$provincia <- sub("^[Pp]rovincia de ", "", spain$name_es)
+spain$provincia <- sub("^Comunidad de ", "", spain$provincia)
+spain$provincia <- sub("^Región de ", "", spain$provincia)
+
+setdiff(datos$provincia, spain$provincia)
+```
+
+```{r}
+completo <- merge(spain, datos, by = "provincia")
+
+completo$texto <- paste0(completo$provincia, ": ",
+                         format(completo$Sanciones, big.mark = ".", decimal.mark = ",", trim = TRUE),
+                         " sanciones")
+
+p <- plot_ly(completo,
+             split = ~provincia,
+             color = ~Sanciones,
+             text = ~texto,
+             hoveron = "fills",
+             hoverinfo = "text")
+
+p %>% hide_legend() %>% colorbar(title = "Sanciones")
+```
+
+### Bonus - Escala logarítmica
+
+Con la escala lineal, las provincias con muchas sanciones concentran el color y el resto
+quedan casi iguales. Usando el logaritmo de las sanciones se distinguen mejor los niveles.
+
+```{r}
+reales <- read.csv2("personas_sancionados_dura.csv", encoding = "UTF-8")
+names(reales)[3] <- "provincia"
+
+completo_log <- merge(spain, reales, by = "provincia")
+
+completo_log$texto <- paste0(completo_log$provincia, ": ",
+                             format(completo_log$Sanciones, big.mark = ".", decimal.mark = ",", trim = TRUE),
+                             " sanciones")
+
+ticks <- c(10, 100, 1000, 10000, 100000)
+
+plot_ly(completo_log,
+        split = ~provincia,
+        color = ~log10(Sanciones),
+        text = ~texto,
+        hoveron = "fills",
+        hoverinfo = "text") %>%
+  hide_legend() %>%
+  colorbar(title = "Sanciones (log)",
+           tickvals = log10(ticks),
+           ticktext = c("10", "100", "1k", "10k", "100k"))
+```
