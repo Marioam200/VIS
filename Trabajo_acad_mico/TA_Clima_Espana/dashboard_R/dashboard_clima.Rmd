@@ -1,0 +1,694 @@
+---
+title: "¿Se está calentando España? · 1961–2025"
+lang: es
+output:
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: scroll
+    theme:
+      version: 4
+      bg: "#ffffff"
+      fg: "#191919"
+      primary: "#b2182b"
+      navbar-bg: "#1d1f24"
+    css: estilo.css
+    self_contained: true
+    navbar:
+      - { title: "Datos: NOAA GHCN-Daily (AEMET)", href: "https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily", align: right }
+---
+
+```{r setup, include=FALSE}
+# =============================================================================
+# DASHBOARD EN R (plotly + ggplot2 + crosstalk + flexdashboard)
+# Fases 5-7 del proceso: REPRESENTACIÓN, REFINADO e INTERACCIÓN.
+# Todas las cifras del texto se calculan aquí a partir de los datos procesados
+# (nada se escribe a mano), para que el relato y los gráficos no se contradigan.
+# =============================================================================
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+suppressPackageStartupMessages({
+  library(flexdashboard); library(plotly); library(crosstalk); library(data.table)
+  library(htmltools); library(DT); library(sf); library(ggplot2); library(jsonlite)
+})
+source("../R/00_estilo.R", encoding = "UTF-8")
+
+dir_proc <- "../datos/procesados"
+est      <- fread(file.path(dir_proc, "estaciones.csv"))[incluida == TRUE]
+anual    <- fread(file.path(dir_proc, "anual_estacion.csv"))
+agr      <- fread(file.path(dir_proc, "serie_agregada.csv"))
+mens_agr <- fread(file.path(dir_proc, "mensual_agregada.csv"))
+estac    <- fread(file.path(dir_proc, "estacional_agregada.csv"))
+tend     <- fread(file.path(dir_proc, "tendencias_estacion.csv"))
+tend_agr <- fread(file.path(dir_proc, "tendencias_agregado.csv"))
+semanal  <- fread(file.path(dir_proc, "semanal_estacion.csv.gz"))
+resumen  <- fread(file.path(dir_proc, "resumen_estacion.csv"))
+
+pen <- agr[ambito == "Península"]
+REF <- 1961:1990; RECIE <- 1996:2025
+
+# ---- Cifras clave -------------------------------------------------------------
+k_anom    <- pen[anio %in% RECIE, mean(anom_tmed)]
+k_sen     <- tend_agr[ambito == "Península" & variable == "tmed", sen_decada]
+k_p       <- tend_agr[ambito == "Península" & variable == "tmed", p_mk]
+k_nt_ref  <- pen[anio %in% REF, mean(noches_trop)]
+k_nt_rec  <- pen[anio %in% RECIE, mean(noches_trop)]
+top4      <- pen[order(-anom_tmed)][1:4, anio]
+txt_top4  <- if (setequal(top4, 2022:2025)) "2022–2025" else paste(sort(top4), collapse = ", ")
+n_est     <- nrow(est)
+n_sig     <- tend[variable == "tmed", sum(sen_decada > 0 & p_mk < 0.05)]
+n_sobre   <- pen[anio >= 1991, sum(anom_tmed > 0)]
+n_ult     <- pen[anio >= 1991, .N]
+sen_par   <- function(a, y) { d <- outer(y, y, "-") / outer(a, a, "-"); 10 * median(d[upper.tri(d)]) }
+sen_est   <- estac[ambito == "Península" & !is.na(anom_tmed), .(sen = sen_par(anio, anom_tmed)), by = estacion]
+s_est     <- function(e) signo(sen_est[estacion == e, sen], 2)
+
+# ---- Utilidades de plotly ------------------------------------------------------
+fuente_plot <- list(family = fuente_web, color = col$texto, size = 12)
+eje <- function(titulo = "", ...) list(title = list(text = titulo, font = list(size = 12, color = col$texto2)),
+                                      gridcolor = col$rejilla, linecolor = col$eje, zeroline = FALSE,
+                                      tickfont = list(color = col$texto2, size = 11), ...)
+estilo_plot <- function(p) {
+  p %>% layout(font = fuente_plot, separators = ",.", paper_bgcolor = "#fff", plot_bgcolor = "#fff",
+               hoverlabel = list(bgcolor = "#fff", bordercolor = "#c2c2c2",
+                                 font = list(family = fuente_web, color = col$texto, size = 12)),
+               margin = list(l = 50, r = 20, t = 10, b = 40)) %>%
+    config(displaylogo = FALSE, locale = "es",
+           modeBarButtonsToRemove = c("lasso2d", "select2d", "autoScale2d", "hoverCompareCartesian",
+                                      "hoverClosestCartesian", "toggleSpikelines"))
+}
+
+# ---- Tarjeta de cifra con mini-gráfico (sparkline en SVG) --------------------
+sparkline <- function(y, color, w = 110, h = 32) {
+  y <- y[!is.na(y)]; n <- length(y)
+  xs <- seq(2, w - 5, length.out = n)
+  ys <- h - 4 - (y - min(y)) / diff(range(y)) * (h - 8)
+  pts <- paste(sprintf("%.1f,%.1f", xs, ys), collapse = " ")
+  HTML(sprintf('<svg width="%d" height="%d" role="img" aria-label="evolución 1961-2025"><polyline points="%s" fill="none" stroke="#c9c9c9" stroke-width="1.5" stroke-linejoin="round"/><circle cx="%.1f" cy="%.1f" r="3.5" fill="%s" stroke="#fff" stroke-width="1.5"/></svg>',
+               w, h, pts, xs[n], ys[n], color))
+}
+tarjeta <- function(etiqueta, valor, unidad, contexto, spark = NULL, color = col$calido) {
+  div(class = "tile",
+      div(class = "etiqueta", etiqueta),
+      div(class = "fila",
+          div(class = "valor", HTML(valor), if (!is.null(unidad)) tags$small(unidad)),
+          if (!is.null(spark)) sparkline(spark, color)),
+      div(class = "contexto", HTML(contexto)))
+}
+
+# ---- Mapa base y estaciones (Canarias en recuadro) ----------------------------
+res_d <- coords_dibujo(resumen)
+res_d[, sig := fifelse(p_mk_tmed < 0.05, "significativa", "no significativa")]
+# Forma redundante: rombo para la tendencia no significativa (nunca solo el color)
+# y borde gris oscuro, porque su color (tendencia casi nula) es casi blanco
+res_d[, forma := fifelse(p_mk_tmed < 0.05, "circle", "diamond")]
+res_d[, borde := fifelse(p_mk_tmed < 0.05, "#ffffff", "#5f5f5f")]
+res_d[, hover := sprintf("<b>%s</b> · %s<br>Tendencia: <b>%s °C por década</b> (%s)<br>Media 1961–1990: %s °C · 1996–2025: %s °C<br>Noches tropicales al año: %s → %s<br>Días ≥ 35 °C al año: %s → %s",
+                         nombre, provincia, signo(sen_decada_tmed, 2), sig,
+                         num(media_1961_1990_tmed), num(media_1996_2025_tmed),
+                         num(media_1961_1990_noches_trop, 0), num(media_1996_2025_noches_trop, 0),
+                         num(media_1961_1990_dias_35, 0), num(media_1996_2025_dias_35, 0))]
+limt <- 0.55   # escala divergente simétrica de la tendencia (°C/década)
+
+# Mapa base (provincias, países vecinos y recuadro de Canarias) como imagen de
+# fondo: cada mapa de plotly queda con una sola traza enlazable (las estaciones).
+uri_mapa <- knitr::image_uri(png_mapa_base(file.path(tempdir(), "mapa_base.png")))
+fondo_mapa <- list(source = uri_mapa, xref = "x", yref = "y", layer = "below", sizing = "stretch",
+                   x = EXT_MAPA[["xmin"]], y = EXT_MAPA[["ymax"]], xanchor = "left", yanchor = "top",
+                   sizex = EXT_MAPA[["xmax"]] - EXT_MAPA[["xmin"]], sizey = EXT_MAPA[["ymax"]] - EXT_MAPA[["ymin"]])
+nota_canarias <- list(x = -13.3, y = 36.62, text = "Canarias", showarrow = FALSE, xanchor = "left",
+                      font = list(size = 10, color = col$texto2))
+layout_mapa <- function(p, anotaciones = list(nota_canarias)) {
+  # Un único ancla (x -> y) con la proporción de la latitud 40° N: el mapa no se estira
+  p %>% layout(xaxis = list(visible = FALSE, range = EXT_MAPA[1:2], scaleanchor = "y", scaleratio = 1 / ASPECTO_MAPA, constrain = "domain"),
+               yaxis = list(visible = FALSE, range = EXT_MAPA[3:4], constrain = "domain"),
+               images = list(fondo_mapa), annotations = anotaciones, margin = list(l = 0, r = 0, t = 0, b = 0))
+}
+
+# Claves compartidas (crosstalk): pulsar una estación la resalta en todos los
+# gráficos del mismo grupo. Un grupo por página para que no se pisen.
+clave <- function(df, grupo) highlight_key(df, ~nombre, group = grupo)
+GRUPO_TABLERO <- "tablero"
+GRUPO_CIUDAD  <- "Observatorio"
+```
+
+El tablero {data-icon="fa-temperature-high"}
+=====================================
+
+Sidebar {.sidebar data-width=285}
+-------------------------------------
+
+### La pregunta
+
+<p class="pregunta">¿Se está calentando España? ¿Es igual en todo el territorio? ¿Cómo se nota en el día a día?</p>
+
+### La respuesta, en tres frases
+
+```{r}
+HTML(sprintf('<ol class="respuesta">
+<li><b>Sí.</b> La España peninsular está hoy <b>%s °C más cálida</b> que en 1961–1990, y los cuatro años más cálidos de la serie son los cuatro últimos.</li>
+<li><b>En casi todas partes.</b> %d de los %d observatorios se calientan de forma significativa. Solo Tarifa, barrida por el viento del Estrecho, se mantiene.</li>
+<li><b>Sobre todo en verano.</b> Es la estación que más se calienta, y las noches tropicales casi se han duplicado: de %s a %s por observatorio y año.</li>
+</ol>', num(k_anom), n_sig, n_est, num(k_nt_ref, 0), num(k_nt_rec, 0)))
+```
+
+### Cómo leer el tablero
+
+<ul class="leyenda">
+<li><span class="clave" style="background:#b2182b"></span>más cálido que la media 1961–1990</li>
+<li><span class="clave" style="background:#2166ac"></span>más frío que la media 1961–1990</li>
+<li><span class="clave" style="background:#6a51a3"></span>noches tropicales (mínima ≥ 20 °C)</li>
+<li><span class="clave" style="background:#d94801"></span>días de calor (máxima ≥ 35 °C)</li>
+</ul>
+
+<p><b>Interacción.</b> Pasa el ratón por encima para ver cada dato. Pulsa una estación en el mapa (2) o en el gráfico 4 para resaltarla en ambos; doble clic para quitar la selección. Arrastra la barra inferior del gráfico 1 para acercarte a un periodo.</p>
+
+### Fuente
+
+<p class="fuente">NOAA NCEI, Global Historical Climatology Network–Daily: observaciones diarias de los observatorios principales de AEMET. 39 estaciones con serie casi completa 1961–2025. Elaboración propia con R, ggplot2 y plotly.</p>
+
+Row {data-height=92}
+-------------------------------------
+
+### {.no-title}
+
+```{r franjas}
+lim <- ceiling(max(abs(pen$anom_tmed)) * 10) / 10
+plot_ly(x = pen$anio, z = matrix(pen$anom_tmed, nrow = 1), type = "heatmap",
+        colorscale = escala_plotly(rdbu), zmin = -lim, zmax = lim, showscale = FALSE,
+        hovertemplate = "<b>%{x}</b>: %{z:+.2f} °C respecto a 1961–1990<extra></extra>") %>%
+  estilo_plot() %>%
+  layout(xaxis = list(tickvals = c(1961, 1990, 2025), ticks = "", showgrid = FALSE, zeroline = FALSE, showline = FALSE,
+                      fixedrange = TRUE, tickfont = list(size = 10.5, color = col$texto2)),
+         yaxis = list(visible = FALSE, fixedrange = TRUE),
+         margin = list(l = 6, r = 6, t = 22, b = 18),
+         annotations = list(list(x = 0, xref = "paper", y = 1, yref = "paper", xanchor = "left", yanchor = "bottom",
+                                 showarrow = FALSE, font = list(size = 12, color = col$texto2),
+                                 text = "<b style='color:#191919'>65 años en 65 franjas.</b> Cada franja es un año en la España peninsular: azul, más frío que la media 1961–1990; rojo, más cálido."))) %>%
+  config(displayModeBar = FALSE)
+```
+
+Row {data-height=112}
+-------------------------------------
+
+### {.no-title}
+
+```{r}
+tarjeta("Más cálido que en 1961–1990", signo(k_anom), "°C",
+        "media de 1996–2025 · España peninsular", spark = pen$anom_tmed_mm11)
+```
+
+### {.no-title}
+
+```{r}
+tarjeta("Ritmo de calentamiento", signo(k_sen, 2), "°C/década",
+        sprintf("tendencia lineal 1961–2025 (p %s)", ifelse(k_p < 0.001, "< 0,001", num(k_p, 3))))
+```
+
+### {.no-title}
+
+```{r}
+tarjeta("Noches tropicales al año", sprintf("%s → %s", num(k_nt_ref, 0), num(k_nt_rec, 0)), NULL,
+        sprintf("por observatorio · ×%s desde 1961–1990", num(k_nt_rec / k_nt_ref, 1)),
+        spark = frollmean(pen$noches_trop, 11, align = "center"), color = col$noche)
+```
+
+### {.no-title}
+
+```{r}
+tarjeta("Los cuatro años más cálidos", txt_top4, NULL,
+        "los cuatro últimos de una serie de 65")
+```
+
+Row {data-height=440}
+-------------------------------------
+
+### 1 · ¿Cuánto? `r n_sobre` de los últimos `r n_ult` años han sido más cálidos que la media de 1961–1990 <span class="sub">Anomalía de la temperatura media anual en la España peninsular respecto a 1961–1990 (°C). Línea negra: media móvil de 11 años.</span> {data-width=640}
+
+```{r graf-anomalia}
+pen[, hover := sprintf("<b>%d</b><br>%s °C respecto a 1961–1990<br>Puesto %d de %d (1 = el más cálido)<br>%d estaciones con dato",
+                       anio, signo(anom_tmed, 2), rango_calido, .N, n_estaciones)]
+frio <- pen[which.min(anom_tmed)]; cal <- pen[which.max(anom_tmed)]
+plot_ly(pen, x = ~anio) %>%
+  add_bars(y = ~anom_tmed, marker = list(color = ~anom_tmed, colorscale = escala_plotly(rdbu), cmin = -lim, cmax = lim,
+                                         line = list(width = 0)),
+           text = ~hover, hoverinfo = "text", textposition = "none", name = "Anomalía anual") %>%
+  add_lines(y = ~anom_tmed_mm11, line = list(color = col$texto, width = 2), hoverinfo = "skip", name = "Media móvil 11 años") %>%
+  estilo_plot() %>%
+  layout(bargap = 0.18, showlegend = FALSE,
+         xaxis = eje("", rangeslider = list(visible = TRUE, thickness = 0.07, bgcolor = "#fafafa"), dtick = 10, showgrid = FALSE),
+         yaxis = eje("°C respecto a 1961–1990", zeroline = TRUE, zerolinecolor = "#9e9e9e", zerolinewidth = 1),
+         shapes = list(list(type = "rect", xref = "x", yref = "paper", x0 = 1960.5, x1 = 1990.5, y0 = 0, y1 = 1,
+                            fillcolor = "rgba(0,0,0,0.035)", line = list(width = 0), layer = "below")),
+         annotations = list(
+           list(x = 1975.5, y = 1, yref = "paper", text = "Periodo de referencia 1961–1990", showarrow = FALSE,
+                yanchor = "top", font = list(size = 11, color = col$texto2)),
+           list(x = frio$anio, y = frio$anom_tmed, text = sprintf("<b>%d</b>, el año más frío (%s °C)", frio$anio, signo(frio$anom_tmed)),
+                showarrow = TRUE, arrowhead = 0, arrowcolor = "#9e9e9e", ax = 30, ay = 18, font = list(size = 11), xanchor = "left"),
+           list(x = cal$anio, y = cal$anom_tmed, text = sprintf("<b>%d</b>, el más cálido (%s °C)<br>%s: los cuatro años más cálidos", cal$anio, signo(cal$anom_tmed), txt_top4),
+                showarrow = TRUE, arrowhead = 0, arrowcolor = "#9e9e9e", ax = -40, ay = 4, font = list(size = 11), xanchor = "right", align = "right")
+         ))
+```
+
+### 2 · ¿Dónde? Todos los observatorios se calientan… menos uno <span class="sub">Tendencia de la temperatura media 1961–2025 (°C por década). Rombo: sin tendencia significativa. Pulsa un punto para resaltarlo también en el gráfico 4, si está entre sus 20 estaciones.</span> {data-width=420}
+
+```{r graf-mapa}
+tarifa <- res_d[nombre == "Tarifa"]
+plot_ly(clave(res_d, GRUPO_TABLERO), x = ~x, y = ~y) %>%
+  add_markers(text = ~hover, hoverinfo = "text",
+              marker = list(size = 12, symbol = ~forma, color = ~sen_decada_tmed, colorscale = escala_plotly(rdbu), cmin = -limt, cmax = limt,
+                            line = list(color = ~borde, width = 1.5),
+                            colorbar = list(title = list(text = "°C/década", font = list(size = 11)), thickness = 10, len = 0.55,
+                                            x = 0.98, y = 0.5, tickvals = c(-0.4, -0.2, 0, 0.2, 0.4),
+                                            ticktext = c("−0,4", "−0,2", "0", "+0,2", "+0,4"), tickfont = list(size = 10, color = col$texto2),
+                                            outlinewidth = 0)),
+              showlegend = FALSE) %>%
+  estilo_plot() %>%
+  layout_mapa(list(nota_canarias,
+                   list(x = tarifa$x, y = tarifa$y, text = "Tarifa: sin tendencia", showarrow = TRUE, arrowhead = 0,
+                        arrowcolor = "#9e9e9e", ax = -10, ay = 30, font = list(size = 10.5, color = col$texto)))) %>%
+  highlight(on = "plotly_click", off = "plotly_doubleclick", opacityDim = 0.25, color = col$texto, persistent = FALSE)
+```
+
+Row {data-height=440}
+-------------------------------------
+
+### 3 · ¿Cuándo? El verano es la estación que más se calienta <span class="sub">Anomalía mensual de la temperatura media, España peninsular (°C respecto a 1961–1990). Tendencia por década: verano `r s_est("Verano")` °C · primavera `r s_est("Primavera")` · otoño `r s_est("Otoño")` · invierno `r s_est("Invierno")`.</span> {data-width=560}
+
+```{r graf-calor-mes}
+meses <- c("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+meses_largos <- c("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+hm <- mens_agr[ambito == "Península"]
+hm[, mes_f := factor(meses[mes], levels = rev(meses))]
+hm[, texto := sprintf("<b>%s de %d</b><br>%s °C respecto a 1961–1990", meses_largos[mes], anio, signo(anom_tmed, 1))]
+limm <- 4.5
+g_hm <- ggplot(hm, aes(anio, mes_f, fill = pmax(pmin(anom_tmed, limm), -limm), text = texto)) +
+  geom_tile(colour = "#ffffff", linewidth = 0.25) +
+  scale_fill_gradientn(colours = rdbu, limits = c(-limm, limm), breaks = c(-4, -2, 0, 2, 4),
+                       labels = c("−4", "−2", "0", "+2", "+4"), name = "°C") +
+  scale_x_continuous(breaks = seq(1965, 2025, 10), expand = c(0, 0)) +
+  labs(x = NULL, y = NULL) +
+  tema_ta(10) + theme(panel.grid = element_blank())
+ggplotly(g_hm, tooltip = "text") %>% estilo_plot() %>%
+  layout(xaxis = list(tickfont = list(size = 11, color = col$texto2)),
+         yaxis = list(fixedrange = TRUE, tickfont = list(size = 11, color = col$texto2)),
+         margin = list(l = 40, r = 10, t = 6, b = 30))
+```
+
+### 4 · ¿Cómo se nota? Las noches tropicales se disparan <span class="sub">Noches al año con mínima ≥ 20 °C en las 20 estaciones donde más han aumentado: <span class="punto" style="background:#bcbddc"></span>media 1961–1990 → <span class="punto" style="background:#6a51a3"></span>media 1996–2025.</span> {data-width=500}
+
+```{r graf-mancuerna}
+nt <- tend[variable == "noches_trop"][order(-diferencia)][1:20]
+nt[, nombre_f := factor(nombre, levels = rev(nombre))]
+nt[, hover := sprintf("<b>%s</b><br>1961–1990: %s noches/año<br>1996–2025: %s noches/año<br>Aumento: %s noches (×%s)",
+                      nombre, num(media_1961_1990, 0), num(media_1996_2025, 0), signo(diferencia, 0),
+                      num(media_1996_2025 / pmax(media_1961_1990, 0.5), 1))]
+plot_ly(clave(nt, GRUPO_TABLERO), y = ~nombre_f) %>%
+  add_segments(x = ~media_1961_1990, xend = ~media_1996_2025, yend = ~nombre_f,
+               line = list(color = "#d4d4d4", width = 2.5), hoverinfo = "skip") %>%
+  add_markers(x = ~media_1961_1990, text = ~hover, hoverinfo = "text",
+              marker = list(size = 9, color = col$noche_clara, line = list(color = "#fff", width = 1.5))) %>%
+  add_markers(x = ~media_1996_2025, text = ~hover, hoverinfo = "text",
+              marker = list(size = 10, color = col$noche, line = list(color = "#fff", width = 1.5))) %>%
+  estilo_plot() %>%
+  layout(showlegend = FALSE,
+         xaxis = eje("Noches tropicales al año", rangemode = "tozero"),
+         yaxis = eje("", showgrid = FALSE, tickfont = list(size = 11, color = col$texto)),
+         margin = list(l = 150, r = 20, t = 10, b = 40)) %>%
+  highlight(on = "plotly_click", off = "plotly_doubleclick", opacityDim = 0.25, color = NULL, persistent = FALSE)
+```
+
+Tu ciudad {data-icon="fa-map-marker-alt"}
+=====================================
+
+Row {data-height=128}
+-------------------------------------
+
+### {.no-title data-width=330}
+
+<div class="instruccion">
+<b>Busca tu ciudad</b> en el recuadro del gráfico de la derecha, o pulsa su punto en el mapa o su línea. Su serie se dibuja en color y el resto de observatorios queda en gris, como contexto. El calendario de abajo también cambia (o elige la estación en su desplegable).
+</div>
+
+### {.no-title data-width=1000}
+
+```{r ficha}
+# Ficha de la estación elegida: se rellena desde JavaScript al cambiar la selección
+peor <- anual[!is.na(anom_tmed), .SD[which.max(anom_tmed)], by = nombre][, .(nombre, anio_cal = anio, anom_cal = anom_tmed)]
+fichas <- merge(resumen, peor, by = "nombre")
+fichas <- fichas[, .(nombre, lugar = sprintf("%s · %s · %s m", provincia, entorno, num(altitud, 0)),
+                     sen = signo(sen_decada_tmed, 2), sig = ifelse(p_mk_tmed < 0.05, "significativa (p < 0,05)", "no significativa"),
+                     t = sprintf("%s → %s", num(media_1961_1990_tmed), num(media_1996_2025_tmed)),
+                     nt = sprintf("%s → %s", num(media_1961_1990_noches_trop, 0), num(media_1996_2025_noches_trop, 0)),
+                     d35 = sprintf("%s → %s", num(media_1961_1990_dias_35, 0), num(media_1996_2025_dias_35, 0)),
+                     rec = num(tmax_record), fecha = format(as.Date(fecha_tmax_record), "%d/%m/%Y"),
+                     cal = sprintf("%d (%s °C)", anio_cal, signo(anom_cal, 1)))]
+lista_fichas <- setNames(split(fichas, by = "nombre", keep.by = TRUE), fichas$nombre)
+orden <- est[order(nombre), nombre]
+tagList(
+  div(id = "ficha", class = "ficha"),
+  tags$script(HTML(sprintf("window.FICHAS = %s; window.ORDEN_CAL = %s;",
+                           toJSON(lapply(lista_fichas, as.list), auto_unbox = TRUE), toJSON(orden))))
+)
+```
+
+Row {data-height=470}
+-------------------------------------
+
+### El mapa <span class="sub">Tendencia 1961–2025 (°C por década); azul a rojo, como en el tablero.</span> {data-width=360}
+
+```{r mapa-ciudad}
+plot_ly(clave(res_d, GRUPO_CIUDAD), x = ~x, y = ~y) %>%
+  add_markers(text = ~hover, hoverinfo = "text",
+              marker = list(size = 11, symbol = ~forma, color = ~sen_decada_tmed, colorscale = escala_plotly(rdbu), cmin = -limt, cmax = limt,
+                            line = list(color = ~borde, width = 1.5)),
+              showlegend = FALSE) %>%
+  estilo_plot() %>% layout_mapa() %>%
+  highlight(on = "plotly_click", off = "plotly_doubleclick", opacityDim = 0.25, color = col$texto, persistent = FALSE)
+```
+
+### ¿Cuánto más cálido que en 1961–1990? <span class="sub">Anomalía de la temperatura media anual de cada observatorio respecto a su propia media 1961–1990 (°C). Los huecos son años sin datos completos.</span> {data-width=640}
+
+```{r lineas-anomalia}
+an <- merge(CJ(nombre = est$nombre, anio = 1961:2025), anual, by = c("nombre", "anio"), all.x = TRUE)
+an[, hover_t := ifelse(is.na(anom_tmed), "", sprintf("<b>%s · %d</b><br>Media anual: %s °C (%s °C)", nombre, anio, num(tmed), signo(anom_tmed, 1)))]
+an[, hover_n := ifelse(is.na(noches_trop), "", sprintf("<b>%s · %d</b><br>%s noches tropicales", nombre, anio, num(noches_trop, 0)))]
+an[, hover_d := ifelse(is.na(dias_35), "", sprintf("<b>%s · %d</b><br>%s días ≥ 35 °C", nombre, anio, num(dias_35, 0)))]
+sd_an <- clave(an, GRUPO_CIUDAD)
+lineas <- function(y, hover, titulo_y, color_sel, selectize = FALSE, ...) {
+  plot_ly(sd_an, x = ~anio, y = y, text = hover, hoverinfo = "text") %>%
+    group_by(nombre) %>%
+    add_lines(line = list(color = "#d0d0d0", width = 1), showlegend = FALSE) %>%
+    estilo_plot() %>%
+    layout(xaxis = eje("", dtick = 10, showgrid = FALSE), yaxis = eje(titulo_y, ...)) %>%
+    highlight(on = "plotly_click", off = "plotly_doubleclick", selectize = selectize, color = color_sel,
+              opacityDim = 0.7, persistent = FALSE, selected = attrs_selected(line = list(width = 2.6)))
+}
+lineas(~anom_tmed, ~hover_t, "°C respecto a 1961–1990", col$calido, selectize = TRUE,
+       zeroline = TRUE, zerolinecolor = "#9e9e9e")
+```
+
+Row {data-height=330}
+-------------------------------------
+
+### Noches tropicales al año <span class="sub">Noches con mínima ≥ 20 °C</span>
+
+```{r lineas-noches}
+lineas(~noches_trop, ~hover_n, "Noches al año", col$noche, rangemode = "tozero")
+```
+
+### Días de calor al año <span class="sub">Días con máxima ≥ 35 °C</span>
+
+```{r lineas-dias}
+lineas(~dias_35, ~hover_d, "Días al año", col$dia, rangemode = "tozero")
+```
+
+Row {data-height=560}
+-------------------------------------
+
+### El calendario del calor nocturno: cada año las noches tropicales empiezan antes y acaban después <span class="sub">Noches tropicales por semana (de 0 a 7). Cada fila es un año (1961 arriba, 2025 abajo) y cada columna una semana. Las filas vacías son años sin datos completos.</span>
+
+```{r calendario}
+por_defecto <- "Valencia"
+# Etiqueta de cada semana (semana k = días 7k-6 a 7k del año; la 52 llega al 31 de diciembre)
+ini <- as.Date("2001-01-01") + 7 * (0:51); fin <- ini + 6; fin[52] <- as.Date("2001-12-31")
+etq_sem <- ifelse(month(ini) == month(fin),
+                  sprintf("%d–%d %s", mday(ini), mday(fin), tolower(meses[month(ini)])),
+                  sprintf("%d %s–%d %s", mday(ini), tolower(meses[month(ini)]), mday(fin), tolower(meses[month(fin)])))
+primera_mes <- sapply(1:12, function(m) which(month(ini) == m | month(fin) == m)[1])
+p_cal <- plot_ly()
+for (nm in orden) {
+  id_e <- est[nombre == nm, id]
+  m <- dcast(semanal[id == id_e], anio ~ semana, value.var = "noches_trop")
+  m <- merge(data.table(anio = 1961:2025), m, by = "anio", all.x = TRUE)
+  z <- as.matrix(m[, -1]); colnames(z) <- NULL
+  # hovertemplate en lugar de un texto por celda: el HTML pasa de ~17 MB a <1 MB
+  p_cal <- add_heatmap(p_cal, x = etq_sem, y = m$anio, z = z,
+                       hovertemplate = paste0("<b>", nm, "</b> · %{y}<br>Semana del %{x}<br><b>%{z}</b> noches tropicales<extra></extra>"),
+                       colorscale = escala_plotly(morados), zmin = 0, zmax = 7, xgap = 1, ygap = 1,
+                       visible = nm == por_defecto, name = nm, showscale = nm == por_defecto,
+                       colorbar = list(title = list(text = "noches<br>/semana", font = list(size = 11)), thickness = 10, len = 0.6,
+                                       tickvals = 0:7, tickfont = list(size = 10, color = col$texto2), outlinewidth = 0))
+}
+botones <- lapply(seq_along(orden), function(i) {
+  vis <- seq_along(orden) == i
+  list(method = "restyle", label = orden[i], args = list(list(visible = vis, showscale = vis)))
+})
+p_cal <- p_cal %>% estilo_plot() %>%
+  layout(xaxis = eje("", type = "category", categoryorder = "array", categoryarray = etq_sem,
+                     tickvals = etq_sem[primera_mes], ticktext = meses, tickangle = 0, showgrid = FALSE),
+         yaxis = eje("", autorange = "reversed", dtick = 10, showgrid = FALSE),
+         updatemenus = list(list(type = "dropdown", active = which(orden == por_defecto) - 1, buttons = botones,
+                                 x = 0, xanchor = "left", y = 1.12, yanchor = "top", bgcolor = "#fff", bordercolor = "#c2c2c2",
+                                 font = list(size = 12))),
+         margin = list(l = 50, r = 20, t = 50, b = 30))
+p_cal$elementId <- "calendario"
+p_cal
+```
+
+```{r js-ciudad}
+# Enlaza la página: selección (mapa, líneas o buscador) -> ficha + calendario;
+# desplegable del calendario -> selección. Al abrir la página se elige Valencia.
+tags$script(HTML("
+(function () {
+  var GRUPO = 'Observatorio', POR_DEFECTO = 'Valencia';
+  function bloque(etq, val, ctx) {
+    return '<div class=\"fd\"><div class=\"etq\">' + etq + '</div><div class=\"val\">' + val + '</div><div class=\"ctx\">' + ctx + '</div></div>';
+  }
+  function pinta(n) {
+    var el = document.getElementById('ficha'); if (!el) return;
+    var f = window.FICHAS && window.FICHAS[n];
+    if (!f) { el.innerHTML = '<div class=\"ficha-vacia\">Elige un observatorio para ver su ficha.</div>'; return; }
+    el.innerHTML = '<div class=\"ficha-cab\"><span class=\"ficha-nombre\">' + f.nombre + '</span><span class=\"ficha-lugar\">' + f.lugar + '</span></div>' +
+      '<div class=\"ficha-datos\">' +
+      bloque('Tendencia 1961–2025', f.sen + ' <small>°C/década</small>', f.sig) +
+      bloque('Temperatura media', f.t + ' <small>°C</small>', '1961–1990 → 1996–2025') +
+      bloque('Noches tropicales', f.nt + ' <small>al año</small>', '1961–1990 → 1996–2025') +
+      bloque('Días ≥ 35 °C', f.d35 + ' <small>al año</small>', '1961–1990 → 1996–2025') +
+      bloque('Año más cálido', f.cal, 'récord de máxima: ' + f.rec + ' °C (' + f.fecha + ')') +
+      '</div>';
+  }
+  function calendario(n) {
+    var gd = document.getElementById('calendario'), orden = window.ORDEN_CAL || [];
+    var i = orden.indexOf(n);
+    if (!gd || !gd.data || i < 0 || !window.Plotly) return;
+    var vis = orden.map(function (o, j) { return j === i; });
+    Plotly.restyle(gd, { visible: vis, showscale: vis });
+    Plotly.relayout(gd, { 'updatemenus[0].active': i });
+  }
+  function init() {
+    if (!window.crosstalk) return;
+    var sel = new crosstalk.SelectionHandle(GRUPO);
+    sel.on('change', function (e) {
+      var v = e.value && e.value.length ? e.value[e.value.length - 1] : null;
+      pinta(v); if (v) calendario(v);
+    });
+    var gd = document.getElementById('calendario');
+    if (gd && gd.on) gd.on('plotly_buttonclicked', function (ev) { sel.set([ev.button.label]); });
+    function defecto() {
+      setTimeout(function () {
+        if (!sel.value || !sel.value.length) sel.set([POR_DEFECTO]); else pinta(sel.value[sel.value.length - 1]);
+      }, 350);
+    }
+    $('a[href=\"#tu-ciudad\"]').on('shown.bs.tab', defecto);
+    if (location.hash === '#tu-ciudad') defecto();
+    pinta(null);
+    // Si flexdashboard vuelve a maquetar la página (p. ej., al girar una tableta),
+    // los gráficos se redibujan sin resaltado: se reaplica la selección actual.
+    var t = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        var v = sel.value;
+        if (v && v.length) { sel.clear(); sel.set(v); } else pinta(null);
+      }, 700);
+    });
+  }
+  window.addEventListener('load', function () { setTimeout(init, 300); });
+})();
+"))
+```
+
+En movimiento {data-icon="fa-play"}
+=====================================
+
+Row {data-height=78}
+-------------------------------------
+
+### {.no-title}
+
+<div class="instruccion">
+<b>Pulsa ▶ en cada gráfico.</b> A la izquierda, al estilo de Hans Rosling, cada burbuja es un observatorio que avanza año a año hacia más noches tropicales (→) y más días de calor (↑); los puntos grises marcan dónde estaba cada uno al principio. A la derecha, el mapa se tiñe de rojo a medida que los años se alejan de la media de 1961–1990.
+</div>
+
+Row {data-height=580}
+-------------------------------------
+
+### El viaje hacia el calor <span class="sub">Noches tropicales y días ≥ 35 °C al año (media móvil de 5 años centrada en el año indicado)</span> {data-width=560}
+
+```{r burbujas}
+mv <- merge(CJ(nombre = est$nombre, anio = 1961:2025), anual[, .(nombre, anio, noches_trop, dias_35)],
+            by = c("nombre", "anio"), all.x = TRUE)
+mv <- merge(mv, est[, .(nombre, entorno)], by = "nombre")
+setorder(mv, nombre, anio)
+media5 <- function(v) {
+  m <- frollmean(v, 5, align = "center", na.rm = TRUE)
+  n <- frollsum(!is.na(v), 5, align = "center")
+  fifelse(n >= 3, m, NA_real_)
+}
+mv[, `:=`(nt5 = media5(noches_trop), d5 = media5(dias_35)), by = nombre]
+mv <- mv[anio >= 1963 & anio <= 2023]
+destacar <- c("Valencia", "Madrid (Retiro)", "Sevilla", "Córdoba", "Barcelona", "Bilbao", "Santa Cruz de Tenerife", "Murcia", "Zaragoza")
+mv[, etiqueta := ifelse(nombre %in% destacar, sub(" \\(.*", "", nombre), "")]
+mv[, pos_txt := fifelse(nombre %in% c("Madrid (Retiro)", "Barcelona"), "bottom center", "top center")]
+mv[, hover := sprintf("<b>%s</b> (%d–%d)<br>%s noches tropicales/año<br>%s días ≥ 35 °C/año", nombre, anio - 2, anio + 2,
+                      num(nt5, 0), num(d5, 0))]
+inicio <- mv[anio == 1963 & !is.na(nt5)]
+# Primero (debajo) la posición inicial en gris; después las burbujas animadas
+plot_ly(colors = c(Costa = col$costa, Interior = col$interior)) %>%
+  add_markers(data = inicio, x = ~nt5, y = ~d5, color = I("#d5d5d5"), name = "Posición en 1961–1965",
+              marker = list(size = 7, line = list(width = 0)), hoverinfo = "skip") %>%
+  add_trace(data = mv, x = ~nt5, y = ~d5, frame = ~anio, ids = ~nombre, color = ~entorno,
+            text = ~etiqueta, hovertext = ~hover, hoverinfo = "text",
+            type = "scatter", mode = "markers+text", textposition = ~pos_txt,
+            textfont = list(size = 10.5, color = col$texto),
+            marker = list(size = 13, opacity = 0.9, line = list(color = "#fff", width = 1.5))) %>%
+  estilo_plot() %>%
+  layout(xaxis = eje("Noches tropicales al año →", range = c(-5, ceiling(max(mv$nt5, na.rm = TRUE) / 10) * 10 + 8)),
+         yaxis = eje("Días ≥ 35 °C al año →", range = c(-8, ceiling(max(mv$d5, na.rm = TRUE) / 10) * 10 + 4)),
+         legend = list(orientation = "h", x = 0, y = 1.08, font = list(size = 11, color = col$texto2)),
+         margin = list(l = 55, r = 20, t = 30, b = 45)) %>%
+  animation_opts(frame = 220, transition = 180, redraw = FALSE, easing = "linear") %>%
+  animation_slider(currentvalue = list(prefix = "Año central: ", font = list(size = 14, color = col$texto))) %>%
+  animation_button(label = "▶", font = list(size = 13))
+```
+
+### La ola roja: la anomalía de cada año <span class="sub">Temperatura media anual de cada observatorio respecto a su media 1961–1990 (°C). Punto hueco: año sin datos completos.</span> {data-width=460}
+
+```{r mapa-animado}
+am <- merge(anual[, .(nombre, anio, anom_tmed)], coords_dibujo(est)[, .(nombre, x, y)], by = "nombre")
+am <- merge(CJ(nombre = est$nombre, anio = 1961:2025), am, by = c("nombre", "anio"), all.x = TRUE)
+am[, `:=`(x = x[!is.na(x)][1], y = y[!is.na(y)][1]), by = nombre]
+am[, hover := ifelse(is.na(anom_tmed), sprintf("<b>%s · %d</b><br>sin datos completos", nombre, anio),
+                     sprintf("<b>%s · %d</b><br>%s °C respecto a 1961–1990", nombre, anio, signo(anom_tmed, 1)))]
+lima <- 3
+# Color calculado en R: así los años sin dato se ven como punto hueco gris y no
+# se confunden con un valor extremo
+rampa <- colorRamp(rdbu)
+am[, relleno := ifelse(is.na(anom_tmed), "#ffffff",
+                       rgb(rampa((pmax(pmin(fifelse(is.na(anom_tmed), 0, anom_tmed), lima), -lima) + lima) / (2 * lima)), maxColorValue = 255))]
+am[, borde := ifelse(is.na(anom_tmed), "#a8a8a8", "#ffffff")]
+plot_ly(am, x = ~x, y = ~y, frame = ~anio, ids = ~nombre) %>%
+  add_markers(text = ~hover, hoverinfo = "text",
+              marker = list(size = 13, color = ~relleno, line = list(color = ~borde, width = 1.2)),
+              showlegend = FALSE) %>%
+  # Traza fuera del área visible solo para dibujar la barra de color
+  add_markers(data = data.frame(x = c(-50, -50), y = c(-50, -50), z = c(-lima, lima)),
+              x = ~x, y = ~y, inherit = FALSE, hoverinfo = "skip", showlegend = FALSE,
+              marker = list(color = ~z, colorscale = escala_plotly(rdbu), cmin = -lima, cmax = lima, showscale = TRUE,
+                            colorbar = list(title = list(text = "°C", font = list(size = 11)), thickness = 10, len = 0.5,
+                                            tickvals = -3:3, ticktext = c("−3", "−2", "−1", "0", "+1", "+2", "+3"),
+                                            tickfont = list(size = 10, color = col$texto2), outlinewidth = 0))) %>%
+  estilo_plot() %>% layout_mapa() %>%
+  animation_opts(frame = 350, transition = 0, redraw = FALSE) %>%
+  animation_slider(len = 0.86, currentvalue = list(prefix = "Año ", font = list(size = 14, color = col$texto))) %>%
+  animation_button(label = "▶", font = list(size = 13))
+```
+
+Row {data-height=150}
+-------------------------------------
+
+### Qué ver {data-width=560}
+
+```{r que-ver-burbujas}
+ini5 <- mv[anio == 1963]; fin5 <- mv[anio == 2023]
+n50_i <- ini5[nt5 >= 50, .N]; n50_f <- fin5[nt5 >= 50, .N]
+n20_i <- ini5[d5 >= 20, .N];  n20_f <- fin5[d5 >= 20, .N]
+v <- function(d, nm, var) num(d[nombre == nm, get(var)], 0)
+HTML(sprintf('<div class="lectura"><p>En 1961–1965 solo <b>%d</b> observatorios pasaban de 50 noches tropicales al año; en 2021–2025 son <b>%d</b>. Los que superaban 20 días de calor (≥ 35 °C) han pasado de <b>%d</b> a <b>%d</b>.</p><p>Valencia ha pasado de %s a %s noches tropicales al año, y Madrid de %s a %s días de calor. Casi ninguna burbuja retrocede: el desplazamiento común hacia arriba y a la derecha es el calentamiento.</p></div>',
+             n50_i, n50_f, n20_i, n20_f, v(ini5, "Valencia", "nt5"), v(fin5, "Valencia", "nt5"),
+             v(ini5, "Madrid (Retiro)", "d5"), v(fin5, "Madrid (Retiro)", "d5")))
+```
+
+### Qué ver {data-width=460}
+
+```{r que-ver-mapa}
+pos <- am[!is.na(anom_tmed), .(n = .N, calidos = sum(anom_tmed > 0)), by = anio]
+p_ini <- pos[anio <= 1990, round(100 * sum(calidos) / sum(n))]
+p_fin <- pos[anio >= 2016, round(100 * sum(calidos) / sum(n))]
+t_ini <- pos[anio <= 1990 & calidos == n, .N]
+t_fin <- pos[anio >= 2011 & calidos == n, .N]; n_fin <- pos[anio >= 2011, .N]
+HTML(sprintf('<div class="lectura"><p>Entre 1961 y 1990 cada año mezcla azules y rojos: el %d %% de los puntos queda por encima de su media, como corresponde al periodo de referencia. Desde 2016 lo está el <b>%d %%</b>.</p><p>Años en los que <b>todos</b> los observatorios superaron su media de 1961–1990: %d en 1961–1990, frente a <b>%d de los %d</b> años transcurridos desde 2011.</p></div>',
+             p_ini, p_fin, t_ini, t_fin, n_fin))
+```
+
+Datos y método {data-icon="fa-table"}
+=====================================
+
+Row {data-height=640}
+-------------------------------------
+
+### Los 39 observatorios <span class="sub">Todas las cifras de los gráficos en una tabla ordenable, filtrable y descargable (también es la alternativa accesible a los gráficos). Ordenada por tendencia; temperaturas en °C, medias de cada periodo.</span>
+
+```{r tabla}
+tb <- resumen[, .(Observatorio = nombre, Provincia = provincia, Zona = zona, Entorno = entorno,
+                  `Altitud (m)` = altitud, `Años válidos` = anios_validos,
+                  `T. media 1961–90` = media_1961_1990_tmed, `T. media 1996–2025` = media_1996_2025_tmed,
+                  `Tendencia °C/déc.` = sen_decada_tmed,
+                  `p (M-K)` = ifelse(p_mk_tmed < 0.001, "< 0,001", num(p_mk_tmed, 3)),
+                  `N. tropicales 1961–90` = media_1961_1990_noches_trop, `N. tropicales 1996–2025` = media_1996_2025_noches_trop,
+                  `Días ≥35 1961–90` = media_1961_1990_dias_35, `Días ≥35 1996–2025` = media_1996_2025_dias_35,
+                  `Récord máx. °C` = tmax_record, `Fecha récord` = format(as.Date(fecha_tmax_record), "%d/%m/%Y"))]
+setorder(tb, -`Tendencia °C/déc.`)
+cortes  <- c(-0.05, 0.05, 0.2, 0.3, 0.4, 0.5)
+colores <- c("#92c5de", "#f7f7f7", "#fddbc7", "#f4a582", "#d6604d", "#b2182b", "#67001f")
+datatable(tb, rownames = FALSE, extensions = "Buttons", selection = "none", class = "compact hover stripe",
+          options = list(dom = "Bfrt", buttons = c("csv", "excel"), paging = FALSE, scrollX = TRUE,
+                         scrollY = "430px", scrollCollapse = TRUE, autoWidth = FALSE,
+                         language = list(search = "Buscar:", zeroRecords = "Ningún observatorio coincide"))) %>%
+  formatRound(c("T. media 1961–90", "T. media 1996–2025", "Récord máx. °C"), 1, dec.mark = ",", mark = ".") %>%
+  formatRound("Tendencia °C/déc.", 2, dec.mark = ",", mark = ".") %>%
+  formatRound(c("N. tropicales 1961–90", "N. tropicales 1996–2025", "Días ≥35 1961–90", "Días ≥35 1996–2025"),
+              0, dec.mark = ",", mark = ".") %>%
+  formatStyle("Tendencia °C/déc.", backgroundColor = styleInterval(cortes, colores),
+              color = styleInterval(0.4, c(col$texto, "#ffffff")), fontWeight = "600") %>%
+  htmlwidgets::onRender("function(el) {
+    // La tabla se dibuja con la pestaña oculta: se reajustan las columnas al mostrarla
+    $('a[href=\"#datos-y-método\"]').on('shown.bs.tab', function () {
+      setTimeout(function () { $.fn.dataTable.tables({ visible: true, api: true }).columns.adjust(); }, 150);
+    });
+  }")
+```
+
+Row {data-height=840}
+-------------------------------------
+
+### Cómo se ha hecho {.no-title}
+
+<div class="metodo">
+
+#### Pregunta
+¿Cuánto se ha calentado España desde 1961, es igual en todo el territorio y cómo se nota en el día a día (noches tropicales y días de calor extremo)?
+
+#### Datos
+Observaciones diarias de temperatura máxima y mínima de los observatorios principales de AEMET, distribuidas por la NOAA en la base **Global Historical Climatology Network–Daily** (GHCN-D). Se descargaron las 56 estaciones españolas con datos desde 1961 o antes hasta 2025 o después.
+
+#### Limpieza y criterios
+- Se descartan los valores que no superan los controles de calidad de GHCN-D (0,09 %), salvo los marcados solo como «atípico climatológico» (bandera O): son episodios reales, como los 44,5 °C de Valencia el 10/08/2023, y quitarlos borraría justo los extremos que se quieren estudiar. Después se comprueba que la máxima no sea menor que la mínima y que los valores estén en rangos físicos.
+- Un año es válido si tiene al menos 330 días con máxima y mínima y ningún mes con menos de 20 días. Una estación entra si tiene al menos 50 años válidos de 65, 15 en 1961–1990 y 7 en 2016–2025.
+- Cuando una ciudad tiene varias estaciones se conserva una (Madrid, Morón, Jerez…). Resultado: **39 observatorios**.
+- Cuatro estaciones mediterráneas (Valencia, Alicante, San Javier y Torrevieja) venían con la longitud con el signo cambiado; se detectó comprobando si el punto cae dentro de España y se corrigió.
+
+#### Indicadores
+- **Temperatura media**: (máxima + mínima) / 2. **Anomalía**: diferencia con la media 1961–1990 de la propia estación (periodo de referencia clásico de la OMM).
+- **Noche tropical**: mínima ≥ 20 °C. **Día de calor**: máxima ≥ 35 °C. Los recuentos se ajustan por los días sin dato de cada mes.
+- **España peninsular**: media de las anomalías de las estaciones peninsulares de cada año (27 a 33), sin Canarias ni Melilla, como hace AEMET. Promediar anomalías, y no temperaturas, evita que el resultado cambie según qué estaciones tengan dato cada año.
+- **Tendencia**: pendiente de Sen (mediana de las pendientes entre todos los pares de años, robusta a valores extremos) y test de Mann-Kendall para la significación (p < 0,05).
+
+#### Limitaciones
+- La mayoría de los observatorios están en aeropuertos o ciudades, y parte del calentamiento nocturno puede deberse a la **isla de calor urbana**. Por eso se incluyen dos estaciones rurales (Daroca y Molina de Aragón): sus máximas suben como las de las ciudades, pero sus mínimas suben bastante menos.
+- Las series no están homogeneizadas (cambios de instrumental o de emplazamiento). AEMET, con su red completa y homogeneizada, estima un aumento de unos 1,75 °C desde 1961; la tendencia lineal de esta red da algo más (≈ `r num(k_sen * 6.5, 1)` °C en 65 años), coherente con una red con más peso urbano.
+- Faltan Asturias e Illes Balears: sus series completas empiezan después de 1961.
+- La tendencia describe el pasado; no es una predicción. Para el futuro hay que recurrir a los escenarios de los modelos climáticos (AEMET, IPCC).
+
+#### Herramientas
+R (data.table, sf, trend), ggplot2 y plotly para los gráficos, crosstalk para enlazarlos y flexdashboard para el tablero. Todo el proceso es reproducible con los scripts de la carpeta `R/` del proyecto.
+</div>

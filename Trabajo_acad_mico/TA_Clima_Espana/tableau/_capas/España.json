@@ -1,0 +1,139 @@
+{
+ "type": "container",
+ "direction": "vertical",
+ "children": [
+  {
+   "type": "container",
+   "direction": "horizontal",
+   "fixed_size": 64,
+   "children": [
+    {
+     "type": "text",
+     "weight": 4,
+     "runs": [
+      {
+       "text": "¿Se está calentando España? ",
+       "bold": true,
+       "font_size": "22",
+       "font_color": "#191919"
+      },
+      {
+       "text": "Sí: +1,1 °C respecto a 1961–1990, en casi todo el territorio y sobre todo en verano.\n",
+       "font_size": "14",
+       "font_color": "#5f5f5f"
+      },
+      {
+       "text": "39 observatorios de AEMET (NOAA GHCN-Daily), 1961–2025. Anomalía respecto a la media 1961–1990 de cada observatorio.",
+       "font_size": "10",
+       "font_color": "#5f5f5f"
+      }
+     ]
+    },
+    {
+     "type": "navigation_button",
+     "target_dashboard": "Tu ciudad",
+     "caption": "Ver tu ciudad →",
+     "background_color": "#1d1f24",
+     "font_color": "#ffffff",
+     "fixed_size": 150
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "direction": "horizontal",
+   "fixed_size": 92,
+   "children": [
+    {
+     "type": "worksheet",
+     "name": "Cifra · Calentamiento",
+     "show_title": false
+    },
+    {
+     "type": "worksheet",
+     "name": "Cifra · Tendencia",
+     "show_title": false
+    },
+    {
+     "type": "worksheet",
+     "name": "Cifra · Observatorios",
+     "show_title": false
+    },
+    {
+     "type": "worksheet",
+     "name": "Cifra · Noches",
+     "show_title": false
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "direction": "horizontal",
+   "weight": 1,
+   "children": [
+    {
+     "type": "container",
+     "direction": "vertical",
+     "weight": 1,
+     "children": [
+      {
+       "type": "worksheet",
+       "name": "Franjas",
+       "fixed_size": 100,
+       "fit": "entire"
+      },
+      {
+       "type": "container",
+       "direction": "horizontal",
+       "weight": 1,
+       "children": [
+        {
+         "type": "container",
+         "direction": "vertical",
+         "weight": 1,
+         "children": [
+          {
+           "type": "worksheet",
+           "name": "Anomalía anual",
+           "weight": 1
+          },
+          {
+           "type": "worksheet",
+           "name": "Franjas por estación",
+           "fixed_size": 165,
+           "fit": "entire"
+          }
+         ]
+        },
+        {
+         "type": "worksheet",
+         "name": "Mapa de tendencias",
+         "fixed_size": 430
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "worksheet",
+     "name": "Noches tropicales por observatorio",
+     "fixed_size": 390,
+     "fit": "height"
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "direction": "horizontal",
+   "fixed_size": 26,
+   "children": [
+    {
+     "type": "text",
+     "text": "Interacción: pulsa un observatorio en el mapa para resaltarlo en el diagrama de noches tropicales (y al revés).",
+     "font_size": "10",
+     "font_color": "#5f5f5f"
+    }
+   ]
+  }
+ ]
+}

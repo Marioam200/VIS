@@ -1,0 +1,119 @@
+/* =========================================================================
+   Estilo del dashboard · "¿Se está calentando España?"
+   Una sola familia de palo seco, tintas neutras y el color reservado a los
+   datos (los datos son lo único que "grita").
+   ========================================================================= */
+:root {
+  --texto: #191919;
+  --texto2: #5f5f5f;
+  --rejilla: #e7e7e7;
+  --fondo-pagina: #f6f5f3;
+  --calido: #b2182b;
+  --frio: #2166ac;
+  --noche: #6a51a3;
+  --dia: #d94801;
+}
+
+body, .navbar, .chart-title, .sidebar, .dataTables_wrapper, .selectize-input, .selectize-dropdown {
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--texto);
+}
+body { background: var(--fondo-pagina); }
+
+/* Barra de navegación: oscura y sobria (el rojo se reserva para los datos) */
+body .navbar, body .navbar.navbar-inverse, body nav.navbar.bg-primary { background-color: #1d1f24 !important; background-image: none !important; border: none; }
+.navbar-brand { font-weight: 600; letter-spacing: .2px; }
+.navbar .nav-link, .navbar-nav > li > a { font-size: 14px; }
+
+/* Tarjetas */
+.chart-wrapper, .card {
+  background: #fff;
+  border: 1px solid var(--rejilla) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+.chart-title, .card-header {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: var(--texto) !important;
+  background: #fff !important;
+  border-bottom: 1px solid var(--rejilla) !important;
+  padding: 9px 12px 7px !important;
+}
+.chart-title .sub, .card-header .sub {
+  display: block; font-weight: 400; font-size: 12.5px; color: var(--texto2); margin-top: 2px;
+}
+.chart-notes { font-size: 11.5px; color: var(--texto2); padding: 4px 10px 6px; }
+
+/* Barra lateral narrativa */
+.sidebar, .section.sidebar {
+  background: #fff !important;
+  border-right: 1px solid var(--rejilla);
+  font-size: 13.5px; line-height: 1.5;
+  padding: 14px 16px !important;
+}
+.sidebar h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--texto2);
+              margin: 18px 0 6px; font-weight: 600; }
+.sidebar h3:first-child { margin-top: 2px; }
+.sidebar .pregunta { font-size: 17px; font-weight: 600; line-height: 1.35; margin: 0 0 4px; }
+.sidebar ol { padding-left: 18px; margin-bottom: 4px; }
+.sidebar li { margin-bottom: 6px; }
+.sidebar .fuente { font-size: 11.5px; color: var(--texto2); }
+.clave { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+
+/* Tarjetas de cifras (stat tiles): etiqueta / cifra + mini-gráfico / contexto */
+.tile { display: flex; flex-direction: column; height: 100%; padding: 9px 14px 8px; }
+.tile .etiqueta { font-size: 12.5px; color: var(--texto2); }
+.tile .fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 1px 0 2px; }
+.tile .valor { font-size: 32px; font-weight: 600; line-height: 1.1; letter-spacing: -.5px; white-space: nowrap; }
+.tile .valor small { font-size: 15px; font-weight: 500; color: var(--texto2); margin-left: 3px; letter-spacing: 0; }
+.tile .contexto { font-size: 12px; color: var(--texto2); margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile svg { flex: none; }
+
+/* Leyenda de la barra lateral y puntos de clave dentro de los subtítulos */
+.sidebar ul.leyenda { list-style: none; padding-left: 0; margin: 0 0 8px; }
+.sidebar ul.leyenda li { margin-bottom: 3px; }
+.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin: 0 4px 0 2px; }
+
+/* Instrucciones de cada página */
+.instruccion { padding: 10px 16px; font-size: 13.5px; line-height: 1.5; }
+
+/* Ficha de la estación elegida ("Tu ciudad") */
+.ficha { padding: 10px 16px 8px; }
+.ficha-cab { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.ficha-nombre { font-size: 19px; font-weight: 600; color: var(--calido); }
+.ficha-lugar { font-size: 12.5px; color: var(--texto2); }
+.ficha-datos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.ficha .fd { border-left: 2px solid var(--rejilla); padding-left: 10px; }
+.ficha .etq { font-size: 12px; color: var(--texto2); }
+.ficha .val { font-size: 19px; font-weight: 600; white-space: nowrap; }
+.ficha .val small { font-size: 12px; font-weight: 400; color: var(--texto2); }
+.ficha .ctx { font-size: 11.5px; color: var(--texto2); }
+.ficha-vacia { color: var(--texto2); padding-top: 22px; }
+
+/* Tabla (DT) */
+.dataTables_wrapper { font-size: 12.5px; }
+table.dataTable thead th { font-size: 11.5px; font-weight: 600; vertical-align: bottom; line-height: 1.25; }
+table.dataTable tbody td { padding: 4px 8px !important; }
+.dt-buttons .btn, .dt-button { font-size: 12px !important; padding: 3px 10px !important; }
+
+/* Texto de método */
+.metodo { font-size: 13.5px; line-height: 1.55; padding: 4px 16px 14px; max-width: 980px; }
+.metodo h4 { font-size: 15px; font-weight: 600; margin: 16px 0 6px; }
+.metodo code { font-size: 12px; }
+.metodo table { font-size: 13px; }
+
+/* Selector de estación (highlight + selectize de plotly) */
+.selectize-input { border-radius: 6px; border-color: #c2c2c2; font-size: 13px; }
+
+/* Textos de lectura ("Qué ver") */
+.lectura { padding: 8px 16px; font-size: 13px; line-height: 1.5; }
+.lectura p { margin: 0 0 6px; }
+/* DT dentro de una tarjeta: sin los márgenes negativos de las filas de Bootstrap */
+.dataTables_wrapper .row { margin-left: 0 !important; margin-right: 0 !important; }
+.dataTables_wrapper .row > [class*="col-"] { padding-left: 0; padding-right: 0; }
+.dataTables_wrapper .dataTables_filter input { width: 220px; }
+/* Las tarjetas no pueden crecer por el ancho natural de su contenido (tabla ancha) */
+.chart-wrapper, .chart-stage, .dashboard-column, .dashboard-row > * { min-width: 0; }
+.chart-stage { overflow: hidden; }
+.dataTables_wrapper { max-width: 100%; }

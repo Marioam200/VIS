@@ -1,0 +1,100 @@
+{
+ "type": "container",
+ "direction": "vertical",
+ "children": [
+  {
+   "type": "container",
+   "direction": "horizontal",
+   "fixed_size": 64,
+   "children": [
+    {
+     "type": "text",
+     "weight": 4,
+     "runs": [
+      {
+       "text": "Tu ciudad: ",
+       "bold": true,
+       "font_size": "22",
+       "font_color": "#191919"
+      },
+      {
+       "text": "¿cómo ha cambiado el clima donde vives?\n",
+       "font_size": "14",
+       "font_color": "#5f5f5f"
+      },
+      {
+       "text": "Elige un observatorio en el mapa o en la lista. Su serie se dibuja en color; el resto, en gris, sirve de contexto.",
+       "font_size": "10",
+       "font_color": "#5f5f5f"
+      }
+     ]
+    },
+    {
+     "type": "paramctrl",
+     "parameter": "Observatorio elegido",
+     "mode": "compact",
+     "fixed_size": 230
+    },
+    {
+     "type": "navigation_button",
+     "target_dashboard": "España",
+     "caption": "← Volver a España",
+     "background_color": "#1d1f24",
+     "font_color": "#ffffff",
+     "fixed_size": 150
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "direction": "horizontal",
+   "weight": 1,
+   "children": [
+    {
+     "type": "container",
+     "direction": "vertical",
+     "fixed_size": 520,
+     "children": [
+      {
+       "type": "worksheet",
+       "name": "Ficha del observatorio",
+       "show_title": false,
+       "fixed_size": 190,
+       "fit": "entire"
+      },
+      {
+       "type": "worksheet",
+       "name": "Mapa para elegir",
+       "weight": 1
+      }
+     ]
+    },
+    {
+     "type": "container",
+     "direction": "vertical",
+     "weight": 1,
+     "children": [
+      {
+       "type": "worksheet",
+       "name": "Anomalía del observatorio",
+       "weight": 1,
+       "fit": "entire"
+      },
+      {
+       "type": "worksheet",
+       "name": "Noches tropicales del observatorio",
+       "weight": 1,
+       "fit": "entire"
+      },
+      {
+       "type": "worksheet",
+       "name": "Días de calor del observatorio",
+       "weight": 1,
+       "fit": "entire"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

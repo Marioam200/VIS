@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 400" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="z" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b2182b"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="679" height="399" fill="#ffffff" stroke="#bdbdbd"/>
+  <!-- Barra de navegación: las páginas son los capítulos -->
+  <rect x="1" y="1" width="678" height="26" fill="#1d1f24"/>
+  <text x="12" y="18" font-size="11" fill="#ffffff" font-weight="700">¿Se está calentando España?</text>
+  <text x="220" y="18" font-size="9.5" fill="#ffffff">El tablero</text>
+  <text x="285" y="18" font-size="9.5" fill="#9a9a9a">Tu ciudad</text>
+  <text x="345" y="18" font-size="9.5" fill="#9a9a9a">En movimiento</text>
+  <text x="430" y="18" font-size="9.5" fill="#9a9a9a">Datos y método</text>
+
+  <!-- A · Lateral: pregunta y respuesta (zona primaria) -->
+  <rect x="8" y="34" width="132" height="358" fill="#faf7f7" stroke="#b2182b" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <g font-size="9" fill="#191919">
+    <text x="16" y="52" font-weight="700">A · La pregunta</text>
+    <rect x="16" y="58" width="112" height="5" fill="#d9d9d9"/><rect x="16" y="67" width="90" height="5" fill="#d9d9d9"/>
+    <text x="16" y="92" font-weight="700">La respuesta en 3 frases</text>
+    <rect x="16" y="98" width="112" height="4" fill="#e3e3e3"/><rect x="16" y="106" width="104" height="4" fill="#e3e3e3"/>
+    <rect x="16" y="114" width="112" height="4" fill="#e3e3e3"/><rect x="16" y="122" width="84" height="4" fill="#e3e3e3"/>
+    <rect x="16" y="130" width="108" height="4" fill="#e3e3e3"/>
+    <text x="16" y="156" font-weight="700">Cómo leer el tablero</text>
+    <rect x="16" y="163" width="7" height="7" fill="#b2182b"/><rect x="27" y="164" width="70" height="4" fill="#e3e3e3"/>
+    <rect x="16" y="175" width="7" height="7" fill="#2166ac"/><rect x="27" y="176" width="70" height="4" fill="#e3e3e3"/>
+    <rect x="16" y="187" width="7" height="7" fill="#6a51a3"/><rect x="27" y="188" width="70" height="4" fill="#e3e3e3"/>
+    <rect x="16" y="199" width="7" height="7" fill="#d94801"/><rect x="27" y="200" width="70" height="4" fill="#e3e3e3"/>
+    <text x="16" y="230" font-weight="700">Interacción · Fuente</text>
+    <rect x="16" y="236" width="112" height="4" fill="#e3e3e3"/><rect x="16" y="244" width="96" height="4" fill="#e3e3e3"/>
+    <text x="74" y="376" font-size="8.5" fill="#b2182b" text-anchor="middle">zona primaria</text>
+  </g>
+
+  <!-- B · Franjas -->
+  <g>
+    <rect x="148" y="34" width="524" height="34" fill="#ffffff" stroke="#bdbdbd"/>
+    <text x="156" y="45" font-size="8.5" fill="#191919" font-weight="700">B · 65 años en 65 franjas</text>
+    <g>
+      <rect x="156" y="49" width="60" height="14" fill="#d1e5f0"/><rect x="216" y="49" width="60" height="14" fill="#92c5de"/>
+      <rect x="276" y="49" width="60" height="14" fill="#f7f7f7"/><rect x="336" y="49" width="60" height="14" fill="#fddbc7"/>
+      <rect x="396" y="49" width="60" height="14" fill="#f4a582"/><rect x="456" y="49" width="60" height="14" fill="#d6604d"/>
+      <rect x="516" y="49" width="70" height="14" fill="#b2182b"/><rect x="586" y="49" width="78" height="14" fill="#67001f"/>
+    </g>
+  </g>
+
+  <!-- C · Cuatro cifras -->
+  <g font-size="8.5" fill="#191919">
+    <rect x="148" y="74" width="127" height="40" fill="#ffffff" stroke="#bdbdbd"/>
+    <rect x="281" y="74" width="127" height="40" fill="#ffffff" stroke="#bdbdbd"/>
+    <rect x="414" y="74" width="127" height="40" fill="#ffffff" stroke="#bdbdbd"/>
+    <rect x="547" y="74" width="125" height="40" fill="#ffffff" stroke="#bdbdbd"/>
+    <text x="156" y="87" font-weight="700">C · ¿Cuánto más cálido?</text><text x="156" y="105" font-size="14" font-weight="700">+1,1 °C</text>
+    <text x="289" y="87">Ritmo</text><text x="289" y="105" font-size="14" font-weight="700">+0,34</text>
+    <text x="422" y="87">Noches tropicales</text><text x="422" y="105" font-size="14" font-weight="700">15 → 28</text>
+    <text x="555" y="87">Años más cálidos</text><text x="555" y="105" font-size="14" font-weight="700">2022–25</text>
+  </g>
+
+  <!-- 1–4 · Gráficos -->
+  <g font-size="9" fill="#191919" font-weight="700">
+    <rect x="148" y="120" width="318" height="132" fill="#ffffff" stroke="#bdbdbd"/>
+    <text x="156" y="134">1 · ¿Cuánto? (barras de anomalía)</text>
+    <rect x="474" y="120" width="198" height="132" fill="#ffffff" stroke="#bdbdbd"/>
+    <text x="482" y="134">2 · ¿Dónde? (mapa)</text>
+    <rect x="148" y="258" width="262" height="134" fill="#ffffff" stroke="#bdbdbd"/>
+    <text x="156" y="272">3 · ¿Cuándo? (año × mes)</text>
+    <rect x="416" y="258" width="256" height="134" fill="#ffffff" stroke="#bdbdbd"/>
+    <text x="424" y="272">4 · ¿Cómo se nota? (antes → ahora)</text>
+  </g>
+  <!-- glifos de boceto -->
+  <g fill="#cfcfcf">
+    <rect x="170" y="200" width="7" height="14"/><rect x="182" y="205" width="7" height="9"/><rect x="194" y="214" width="7" height="8"/>
+    <rect x="206" y="214" width="7" height="12"/><rect x="218" y="198" width="7" height="16"/><rect x="230" y="214" width="7" height="6"/>
+    <rect x="254" y="192" width="7" height="22"/><rect x="266" y="186" width="7" height="28"/><rect x="278" y="196" width="7" height="18"/>
+    <rect x="290" y="180" width="7" height="34"/><rect x="302" y="172" width="7" height="42"/><rect x="314" y="184" width="7" height="30"/>
+    <rect x="326" y="168" width="7" height="46"/><rect x="338" y="176" width="7" height="38"/><rect x="350" y="160" width="7" height="54"/>
+    <rect x="362" y="166" width="7" height="48"/><rect x="374" y="156" width="7" height="58"/><rect x="386" y="150" width="7" height="64"/>
+    <rect x="398" y="160" width="7" height="54"/><rect x="410" y="146" width="7" height="68"/><rect x="422" y="142" width="7" height="72"/>
+    <rect x="434" y="148" width="7" height="66"/><rect x="446" y="144" width="7" height="70"/>
+  </g>
+  <line x1="166" y1="214" x2="456" y2="214" stroke="#9a9a9a"/>
+  <path d="M520,150 L600,146 L640,160 L646,200 L620,236 L560,240 L520,222 L506,186 Z" fill="#f1efec" stroke="#cfcfcf"/>
+  <g fill="#d6604d"><circle cx="540" cy="170" r="4"/><circle cx="580" cy="162" r="4"/><circle cx="620" cy="176" r="4"/><circle cx="560" cy="200" r="4"/><circle cx="600" cy="214" r="4"/><circle cx="632" cy="198" r="4"/></g>
+  <circle cx="548" cy="232" r="4" fill="#f2f2f2" stroke="#191919"/>
+  <g fill="#e3e3e3">
+    <rect x="160" y="284" width="238" height="96" fill="#f7f7f7"/>
+  </g>
+  <g>
+    <rect x="160" y="284" width="80" height="96" fill="#d1e5f0" opacity="0.8"/>
+    <rect x="240" y="284" width="80" height="96" fill="#fddbc7" opacity="0.9"/>
+    <rect x="320" y="284" width="78" height="96" fill="#f4a582" opacity="0.9"/>
+    <rect x="320" y="320" width="78" height="30" fill="#b2182b" opacity="0.85"/>
+  </g>
+  <g stroke="#d9d9d9" stroke-width="2">
+    <line x1="470" y1="292" x2="560" y2="292"/><line x1="480" y1="310" x2="600" y2="310"/><line x1="460" y1="328" x2="540" y2="328"/>
+    <line x1="490" y1="346" x2="620" y2="346"/><line x1="470" y1="364" x2="530" y2="364"/>
+  </g>
+  <g fill="#bcbddc"><circle cx="470" cy="292" r="4"/><circle cx="480" cy="310" r="4"/><circle cx="460" cy="328" r="4"/><circle cx="490" cy="346" r="4"/><circle cx="470" cy="364" r="4"/></g>
+  <g fill="#6a51a3"><circle cx="560" cy="292" r="4"/><circle cx="600" cy="310" r="4"/><circle cx="540" cy="328" r="4"/><circle cx="620" cy="346" r="4"/><circle cx="530" cy="364" r="4"/></g>
+
+  <!-- Recorrido de lectura previsto (en Z): A → B → C → 1 → 2 → 3 → 4 -->
+  <path d="M120,50 L400,59 L400,100 L300,192 L572,192 L280,330 L560,330" fill="none" stroke="#b2182b" stroke-opacity="0.28"
+        stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M120,50 L400,59 L400,100 L300,192 L572,192 L280,330 L548,330" fill="none" stroke="#b2182b" stroke-width="1.3"
+        stroke-dasharray="4 3" marker-end="url(#z)"/>
+  <g fill="#b2182b"><circle cx="120" cy="50" r="4"/></g>
+</svg>

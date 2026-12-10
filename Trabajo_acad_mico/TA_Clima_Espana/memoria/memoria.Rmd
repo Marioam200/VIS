@@ -1,0 +1,998 @@
+---
+pagetitle: "¿Se está calentando España? · Memoria del trabajo académico de Visualización"
+lang: es
+toc-title: "Índice"
+output:
+  pagedown::html_paged:
+    css: estilo_memoria.css
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    global_numbering: true
+    self_contained: false
+    includes:
+      before_body: _portada.html
+---
+
+```{r setup, include = FALSE}
+# =============================================================================
+# MEMORIA DEL TRABAJO ACADÉMICO · ¿Se está calentando España?
+# Todas las cifras del texto se calculan aquí a partir de los datos procesados
+# (datos/procesados), igual que en el dashboard: si los datos cambian, la
+# memoria cambia con ellos y nunca se contradicen.
+# Compilar desde la carpeta del proyecto:
+#   Rscript -e "rmarkdown::render('memoria/memoria.Rmd')"
+#   Rscript -e "pagedown::chrome_print('memoria/memoria.html', 'memoria/memoria.pdf')"
+# =============================================================================
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, fig.align = "center", out.width = "100%")
+suppressPackageStartupMessages(library(data.table))
+
+num   <- function(x, d = 1) formatC(x, format = "f", digits = d, big.mark = ".", decimal.mark = ",")
+signo <- function(x, d = 1) paste0(ifelse(x > 0, "+", ifelse(x < 0, "−", "")), num(abs(x), d))
+miles <- function(x) formatC(x, format = "d", big.mark = ".")
+
+dp    <- "../datos/procesados"
+est   <- fread(file.path(dp, "estaciones.csv"), encoding = "UTF-8")
+inc   <- est[incluida == TRUE]
+agr   <- fread(file.path(dp, "serie_agregada.csv"))
+pen   <- agr[ambito == "Península"]
+can   <- agr[ambito == "Canarias"]
+ta    <- fread(file.path(dp, "tendencias_agregado.csv"))
+te    <- fread(file.path(dp, "tendencias_estacion.csv"), encoding = "UTF-8")
+res   <- fread(file.path(dp, "resumen_estacion.csv"), encoding = "UTF-8")[incluida == TRUE]
+estac <- fread(file.path(dp, "estacional_agregada.csv"))[ambito == "Península"]
+reg   <- readLines(file.path(dp, "registro_formateado_filtrado.md"), encoding = "UTF-8")
+REF <- 1961:1990; RECIE <- 1996:2025
+
+# --- Cuaderno de decisiones del filtrado (lo escribe R/02) ---------------------
+linea   <- function(patron) grep(patron, reg, value = TRUE)[1]
+tras    <- function(l) trimws(sub(".*: ", "", l))
+n_bruto <- tras(linea("Registros brutos"))
+desc    <- tras(linea("Valores descartados"))
+n_desc  <- sub(" .*", "", desc)
+p_desc  <- sub(".*\\((.*)\\).*", "\\1", desc)
+n_O     <- tras(linea("bandera \"O\""))
+n_dias  <- tras(linea("Estaciones finales"))
+
+# --- Embudo de estaciones -------------------------------------------------------
+est[, cumple := anios_validos >= 50 & anios_ref >= 15 & anios_recien >= 7]
+n_cand  <- nrow(est)
+n_compl <- est[cumple == TRUE, .N]
+n_est   <- nrow(inc)
+n_dup   <- n_compl - n_est
+n_pen   <- inc[ambito == "Península", .N]; n_can <- inc[ambito == "Canarias", .N]
+n_costa <- inc[entorno == "Costa", .N];    n_int <- inc[entorno == "Interior", .N]
+n_zonas <- uniqueN(inc$zona)
+rango_pen <- range(pen$n_estaciones)
+casi <- est[cumple == FALSE & nombre != "" & incluida == FALSE][order(-anios_validos)]
+
+# --- Cifras clave ---------------------------------------------------------------
+tv <- function(v, a = "Península", campo = "sen_decada") ta[ambito == a & variable == v][[campo]]
+k_anom   <- pen[anio %in% RECIE, mean(anom_tmed)]
+k_sen    <- tv("tmed"); k_mco <- tv("tmed", campo = "mco_decada"); k_p <- tv("tmed", campo = "p_mk")
+k_tmax   <- tv("tmax"); k_tmin <- tv("tmin")
+k_tmax_m <- tv("tmax", campo = "mco_decada"); k_tmin_m <- tv("tmin", campo = "mco_decada")
+k_nt_ref <- pen[anio %in% REF, mean(noches_trop)];  k_nt_rec <- pen[anio %in% RECIE, mean(noches_trop)]
+k_d35_ref <- pen[anio %in% REF, mean(dias_35)];     k_d35_rec <- pen[anio %in% RECIE, mean(dias_35)]
+k_hel_ref <- pen[anio %in% REF, mean(dias_helada)]; k_hel_rec <- pen[anio %in% RECIE, mean(dias_helada)]
+k_hel_sen <- tv("dias_helada"); k_nt_sen <- tv("noches_trop"); k_d35_sen <- tv("dias_35")
+top  <- pen[order(-anom_tmed)]
+top4 <- top[1:4]
+frio <- pen[which.min(anom_tmed)]
+n_sobre <- pen[anio >= 1991, sum(anom_tmed > 0)]; n_ult <- pen[anio >= 1991, .N]
+anio_bajo <- pen[anio >= 1991 & anom_tmed <= 0, anio]
+n_ref_sobre <- pen[anio %in% REF, sum(anom_tmed > 0)]
+k_can_sen <- tv("tmed", "Canarias"); k_can_anom <- can[anio %in% RECIE, mean(anom_tmed)]
+
+t1    <- te[variable == "tmed"][order(-sen_decada)]
+n_sig <- t1[sen_decada > 0 & p_mk < 0.05, .N]
+t_max <- t1[1]; t_min_sig <- t1[sen_decada > 0 & p_mk < 0.05][.N]; tarifa <- t1[nombre == "Tarifa"]
+
+sen_par <- function(a, y) { d <- outer(y, y, "-") / outer(a, a, "-"); 10 * median(d[upper.tri(d)]) }
+s_est <- estac[!is.na(anom_tmed), .(sen = sen_par(anio, anom_tmed)), by = estacion]
+se    <- function(e) signo(s_est[estacion == e, sen], 2)
+
+fr  <- as.IDate(res$fecha_tmax_record)
+n_rec15 <- sum(year(fr) >= 2015); n_rec2223 <- sum(year(fr) %in% 2022:2023)
+w   <- dcast(te[variable %in% c("tmax", "tmin")], nombre ~ variable, value.var = "sen_decada")
+rur <- c("Daroca", "Molina de Aragón")
+med_urb_tmin <- w[!nombre %in% rur, median(tmin)]; med_urb_tmax <- w[!nombre %in% rur, median(tmax)]
+r_  <- function(n, v) res[nombre == n][[v]]
+v_nt0 <- r_("Valencia", "media_1961_1990_noches_trop"); v_nt1 <- r_("Valencia", "media_1996_2025_noches_trop")
+lin65 <- k_sen * 6.5
+
+# --- Portada (se inyecta antes del índice con includes/before_body) ------------
+portada <- sprintf('<div class="title-page">
+<img class="portada-franjas" src="figuras/f00_portada_franjas.png" alt="Franjas de calentamiento de la España peninsular, 1961–2025: cada franja es un año, de azul (más frío que 1961–1990) a rojo (más cálido)">
+<div class="portada-texto">
+<div class="portada-asig">Visualización (14022) · Grado en Ciencia de Datos · UPV · Curso 2026-27</div>
+<div class="portada-titulo">¿Se está calentando España?</div>
+<p class="portada-sub">Sesenta y cinco años de temperaturas diarias en %d observatorios de AEMET (1961–2025)</p>
+<p class="portada-resp"><b>Sí.</b> La España peninsular está hoy %s °C más cálida que en 1961–1990; se calientan %d de los %d observatorios, sobre todo en verano, y las noches tropicales casi se han duplicado.</p>
+<div class="portada-grupo">
+<span class="etq">Trabajo académico</span><span>Memoria: las siete fases de la visualización</span>
+<span class="etq">Grupo</span><span>Mario Álvarez Martínez · David Cámara Gil<br>Jaume Martinez Vitoria · Daniel Vila</span>
+<span class="etq">Profesorado</span><span>Moisés Mañas Carbonell · José Miguel Carot Sierra · Carlos Monserrat Aranda</span>
+<span class="etq">Entrega</span><span>Enero de 2027</span>
+</div>
+</div>
+</div>', n_est, signo(k_anom), n_sig, n_est)
+writeLines(portada, "_portada.html", useBytes = TRUE)
+```
+
+# Resumen {.unnumbered .salto}
+
+::: resumen
+Este trabajo responde a una pregunta concreta: **¿se está calentando España?** La pregunta se divide en tres: cuánto, dónde y cómo se nota en el día a día. Para responderla no se ha partido de una tabla preparada. Se han descargado de la NOAA las observaciones diarias de temperatura de los observatorios principales de AEMET (base GHCN-Daily, `r n_bruto` registros brutos) y se han recorrido las siete fases del proceso de visualización de Ben Fry: adquirir, formatear, filtrar, minar, representar, refinar e interactuar. Varias veces hubo que volver de una fase posterior a otra anterior.
+
+La respuesta tiene cuatro partes. La España peninsular está hoy **`r signo(k_anom)` °C más cálida** que en 1961–1990 (media de 1996–2025) y se calienta a un ritmo de **`r signo(k_sen, 2)` °C por década**. **`r n_sig` de los `r n_est` observatorios** muestran un calentamiento estadísticamente significativo. El **verano** es la estación que más se calienta. Las **noches tropicales** han pasado de `r num(k_nt_ref, 0)` a `r num(k_nt_rec, 0)` al año por observatorio. Los cuatro años más cálidos de la serie son los cuatro últimos (2022–2025).
+
+Los resultados se comunican en cuatro piezas que cuentan la misma historia con las mismas cifras:
+
+- un **dashboard en R** (flexdashboard, plotly, ggplot2 y crosstalk) con cuatro páginas, gráficos enlazados y dos animaciones;
+- un **dashboard en Tableau** con dos paneles y acciones de resaltado y de parámetro;
+- un **vídeo** de menos de tres minutos que cuenta la historia;
+- esta **memoria**, que describe y justifica cada fase con los conceptos de los tres bloques de la asignatura. El [Anexo B](#anexo-b) los resume en una tabla.
+
+<p class="claves"><b>Palabras clave:</b> visualización de datos · data storytelling · cambio climático · GHCN-Daily · AEMET · anomalía térmica · pendiente de Sen · Mann-Kendall · plotly · Tableau.</p>
+:::
+
+::: caja
+**Entregables**
+
+| Pieza | Archivo | Cómo abrirlo |
+|:--|:--|:--|
+| Dashboard en R | `dashboard_R/dashboard_clima.html` | Cualquier navegador; funciona sin conexión (un solo archivo). Código: `dashboard_clima.Rmd`. |
+| Dashboard en Tableau | `tableau/clima_espana.twbx` | Tableau Desktop o Tableau Public (el paquete incluye los datos). |
+| Vídeo | `video/[nombre]_trabajoacademico_video.mp4` | Guion y storyboard en `video/guion_video.md`. |
+| Memoria | `memoria/memoria.pdf` | Este documento. |
+| Código y datos | `R/`, `datos/`, `tableau/construir_tableau.py` | Reproducción paso a paso en el [Anexo A](#anexo-a). |
+:::
+
+# Introducción {#introduccion .salto}
+
+## Por qué este tema {#por-que-este-tema}
+
+Entre 2022 y 2025 España encadenó los veranos más cálidos de su historia instrumental, y el calor salió de las noticias para entrar en la conversación diaria: «ya no hay primavera», «en verano no se puede dormir», «siempre ha hecho calor en agosto». Todas son percepciones. Este trabajo pregunta a los datos si esas percepciones son ciertas y cuánto lo son, y convierte la respuesta en una visualización que cualquiera pueda entender y comprobar.
+
+El tema cumple los tres requisitos del enunciado y de la asignatura.
+
+- **Es original.** No se usa ninguna tabla de las propuestas ni un conjunto de Kaggle ya limpio: los datos se obtienen de la fuente primaria y cada decisión de limpieza es propia.
+- **Tiene un problema único.** Monserrat insiste en que cada proyecto tiene requisitos únicos y en que visualizar es «exponer ese aspecto fascinante de los datos». Aquí lo fascinante es que un cambio de un grado, invisible en un día concreto, se vuelve evidente al mirar 65 años de golpe.
+- **Admite una historia.** Tiene protagonista, conflicto, clímax y un final abierto, que es lo que pide el vídeo.
+
+En términos de la jerarquía DIKW que abre el Bloque 2 (Ackoff, 1989), el trabajo recorre todo el camino: millones de **datos** diarios, **información** (anomalías y tendencias), **conocimiento** (España se calienta, sobre todo en verano y de noche) y **comprensión** (qué significa en la ciudad de cada uno).
+
+## La pregunta {#la-pregunta}
+
+Toda visualización empieza con una pregunta, y «cuanto más específica la pregunta, más claro será el gráfico» (Bloque 3, UD2). Las preguntas del tipo «quiero saber qué hay ahí» se descartaron desde el principio. La pregunta principal es:
+
+<p style="font-size:12pt; font-weight:650; margin:3mm 0 3mm 6mm;">¿Cuánto se ha calentado España desde 1961, es igual en todo el territorio y cómo se nota en el día a día?</p>
+
+Se desglosa en cuatro subpreguntas. Cada una tiene un indicador y un gráfico propios, y en el dashboard de R los cuatro gráficos de la primera página se titulan con ellas (Tabla \@ref(tab:subpreguntas)). La quinta, «¿y en mi ciudad?», abre la parte exploratoria. Monserrat recuerda que «focalizar las preguntas no impide dar opciones exploratorias a los usuarios».
+
+::: compacta
+| Subpregunta | Indicador | Gráfico en R | Hoja en Tableau |
+|:-----------------|:---------------------------|:-------------------------|:----------------------|
+| **¿Cuánto?** | Anomalía anual de la temperatura media respecto a 1961–1990 | 1 · Barras de anomalía con media móvil de 11 años y franjas de calentamiento | *Anomalía anual*, *Franjas* |
+| **¿Dónde?** | Tendencia 1961–2025 por observatorio (°C/década) | 2 · Mapa de símbolos con escala divergente | *Mapa de tendencias* |
+| **¿Cuándo?** | Anomalía mensual (año × mes) y tendencia por estación del año | 3 · Mapa de calor año × mes | *Franjas por estación* |
+| **¿Cómo se nota?** | Noches tropicales (mínima ≥ 20 °C) y días ≥ 35 °C | 4 · Diagrama de puntos antes → ahora; burbujas animadas | *Noches tropicales por observatorio* |
+| **¿Y en mi ciudad?** | Las anteriores para un observatorio elegido | Página *Tu ciudad*: ficha, series y calendario | Panel *Tu ciudad* |
+
+Table: (\#tab:subpreguntas) De la pregunta a los gráficos: cada subpregunta tiene un indicador y una representación.
+:::
+
+## La audiencia {#la-audiencia}
+
+El tercer principio de la UD2 del Bloque 3 es **conocer a la audiencia**: a quién se dirige, qué busca y cómo usará el gráfico. La nuestra es el **público general adulto**, lector de prensa digital, que vive el calor pero no conoce las cifras ni sabe qué es una «anomalía» o una «pendiente de Sen». De ahí salen varias decisiones de diseño:
+
+- **Lenguaje llano.** Cada término técnico se explica una vez, cerca del gráfico donde aparece. Los títulos de los gráficos enuncian la conclusión, no el contenido.
+- **Una respuesta antes que los datos.** La zona primaria del dashboard, arriba a la izquierda, da la respuesta en tres frases antes de mostrar ningún gráfico.
+- **Varias profundidades** para distintos estilos de lectura, como pide el bloque *Audiencia* del modelo CAST:
+  - el lector rápido se queda con las franjas y las cuatro cifras;
+  - el curioso explora su ciudad;
+  - el escéptico tiene la tabla completa y el método.
+
+Las tres capas responden a los tres niveles del diseño emocional de Norman (2004), vistos en el Bloque 1:
+
+- el **visceral** (el impacto de las franjas que pasan del azul al rojo);
+- el **conductual** (pasar el ratón, pulsar, comparar sin esfuerzo);
+- el **reflexivo** (descubrir lo que ha cambiado en el lugar donde uno vive).
+
+Siguiendo a Duarte (2010), la audiencia es la heroína de la historia y el dashboard hace de **mentor**: guía, explica y deja que sea el lector quien saque la conclusión sobre su ciudad. Ese es también el **DataPOV** (punto de vista) elegido: no el de un climatólogo que mira el planeta, sino el de una persona que mira su termómetro.
+
+## Ideación {#ideacion}
+
+La ideación siguió las cinco etapas del *Design Thinking* vistas en el Bloque 1 (Brown, 2008).
+
+1. **Empatizar.** Se recogieron las frases que la gente repite sobre el calor y las dudas más habituales («¿no es solo que ahora se mide en aeropuertos?»). La duda de los aeropuertos se convirtió en una comprobación propia (apartado \@ref(comprobacion)) y en parte de la sección de veracidad (apartado \@ref(veracidad)).
+2. **Definir.** Se formularon la pregunta y las subpreguntas de la Tabla \@ref(tab:subpreguntas).
+3. **Idear.** Antes de abrir R se hizo una lista de formas posibles:
+   - termómetro, espiral climática y línea de temperatura absoluta;
+   - franjas, barras de anomalía y mapa de coropletas;
+   - mapa de símbolos, calendario, burbujas animadas.
+
+   Cada forma se evaluó con el método de Zelazny (mensaje → tipo de comparación → gráfico; apartado \@ref(representacion)).
+4. **Prototipar.** Se dibujó en papel la disposición de la primera página (Figura \@ref(fig:boceto)) y se construyó una primera versión sin refinar (Figura \@ref(fig:refinado), izquierda).
+5. **Testear.** Cada versión se revisó con la lista de errores del Bloque 2 y del Bloque 3. Las iteraciones de la Figura \@ref(fig:fases) salieron de ahí.
+
+```{r boceto, fig.cap = "Boceto de la primera página del dashboard. La línea roja es el recorrido de lectura previsto, en Z: pregunta y respuesta (A), franjas (B), cifras clave (C) y los gráficos 1 a 4 en el orden de las subpreguntas. La zona primaria, arriba a la izquierda, responde antes de mostrar datos."}
+knitr::include_graphics("figuras/boceto_tablero.svg")
+```
+
+La herramienta de partida para construir la historia fue el *visual story map* **CAST** de Sykes, Malik y West (2013), que el Bloque 1 propone junto a las preguntas de Kipling (5W+H). La Tabla \@ref(tab:cast) lo resume. El apartado \@ref(historia) desarrolla la estructura, los personajes y las figuras retóricas.
+
+::: compacta
+| Bloque CAST | Pregunta | Respuesta en este trabajo |
+|:------|:--------------|:------------------------------------------------------------|
+| **Contenido** | *Why* · ¿Por qué importa? | El calor afecta a la salud, al descanso, al consumo de energía y al campo. Además, la percepción («siempre ha hecho calor») choca con la medida. |
+| | *What* · ¿Qué contamos? | Que España se calienta (`r signo(k_anom)` °C), en casi todo el territorio (`r n_sig` de `r n_est`), sobre todo en verano y de noche. |
+| | *How* · ¿Cómo lo sabemos? | Por 65 años de datos diarios de `r n_est` observatorios, anomalías respecto a 1961–1990 y tendencias robustas (Sen y Mann-Kendall). |
+| | *What if* · ¿Y si…? | Si el ritmo de `r signo(k_sen, 2)` °C/década siguiera igual, en 2050 España estaría unos `r num(k_sen * 2.5, 1)` °C más cálida que hoy. Es una extrapolación ilustrativa, no una predicción (apartado \@ref(veracidad)). |
+| **Audiencia** | *Who* · ¿Para quién? | Público general adulto, no experto. Tres estilos de lectura: rápido (franjas y cifras), curioso (*Tu ciudad*) y escéptico (tabla y método). |
+| **Historia** | Estructura | Tres actos en el dashboard. En el vídeo se empieza *in media res*, con el récord de Valencia (44,5 °C, 10/08/2023). |
+| | Personajes | Protagonista: la temperatura de la España peninsular. Secundarios: Valencia, Madrid, Murcia, Barcelona. Contrapunto: Tarifa. Testigos: Daroca y Molina de Aragón. |
+| | Urgencia | Los cuatro años más cálidos son los cuatro últimos, y las noches tropicales casi se han duplicado. |
+| | Entrega | Dashboard web en R, dashboard en Tableau, vídeo de menos de 3 minutos y memoria. |
+| **Test** | Prueba del diseño | Lista de errores del Bloque 2 y del Bloque 3, validación de la paleta para daltonismo, contraste de las cifras con AEMET y lectura de cada versión a cinco segundos (¿qué se recuerda?). |
+| **5W+H** | Quién · Qué · Dónde · Cuándo · Cómo · Por qué | Los observatorios de AEMET · el calentamiento · `r n_pen` estaciones peninsulares, `r n_can` canarias y Melilla · 1961–2025 · anomalías y tendencias · para contrastar la percepción con la medida. |
+
+Table: (\#tab:cast) Modelo CAST y 5W+H aplicados a la historia del trabajo.
+:::
+
+## El proceso: siete fases e iteraciones {#proceso}
+
+Fry (2007) divide el paso de los datos a la comprensión en siete fases, y Monserrat añade dos advertencias. La primera: no se recorren en línea recta, porque «decisiones más tardías se reflejan comúnmente en las etapas más tempranas». La segunda: el proceso debe abordarlo el equipo en su conjunto, sin reparto en cadena («prohibido línea de ensamblaje»), para evitar el «juego del teléfono». La Figura \@ref(fig:fases) muestra las fases tal como se recorrieron en este trabajo, con las disciplinas que intervienen y las cuatro vueltas atrás más importantes. La Tabla \@ref(tab:iteraciones) explica cada una.
+
+```{r fases, fig.cap = "Las siete fases de Fry en este trabajo. Debajo de cada grupo, la disciplina y los scripts que la implementan. Las flechas rojas son iteraciones reales: decisiones de una fase posterior que obligaron a rehacer una anterior."}
+knitr::include_graphics("figuras/esquema_fases.svg")
+```
+
+::: compacta
+| | De → a | Qué pasó | Qué se cambió |
+|:--|:------------|:----------------------------------------|:----------------------------------------|
+| a | Minado → Filtrado | Al revisar los récords de cada observatorio, el de Valencia (44,5 °C el 10/08/2023, documentado por AEMET) no aparecía: el control de calidad de GHCN-D lo había marcado como «atípico climatológico» (bandera O) y el filtrado lo había descartado. | Se conservan los `r n_O` valores con bandera O, siempre que pasen los controles físicos (Figura \@ref(fig:bandera)). |
+| b | Refinado → Minado | Al redactar los mensajes surgió la objeción de la isla de calor: la mayoría de los observatorios están en ciudades o aeropuertos. | Se calcularon por separado las tendencias de máximas y mínimas y se compararon con los dos observatorios rurales (Figura \@ref(fig:isla)). |
+| c | Representación → Formateado | El primer mapa dibujó cuatro observatorios mediterráneos en el mar. | Se detectó y corrigió el signo de su longitud con una regla automática (Figura \@ref(fig:longitudes)). |
+| d | Interacción → Formateado | Las acciones de Tableau necesitaban una sola tabla con los observatorios y el agregado peninsular en filas comparables. | Script propio (`R/04_datos_tableau.R`) que reorganiza los datos procesados para Tableau. |
+
+Table: (\#tab:iteraciones) Registro de las iteraciones entre fases.
+:::
+
+Cada fase corresponde a un script. Así el proceso es reproducible de principio a fin y cualquier miembro del grupo puede rehacerlo:
+
+- `R/01_adquisicion.R`;
+- `R/02_formateado_filtrado.R`;
+- `R/03_minado.R`;
+- `R/00_estilo.R` (estilo común);
+- `R/05_figuras_memoria.R`;
+- `dashboard_R/dashboard_clima.Rmd`;
+- `tableau/construir_tableau.py`.
+
+# Fase 1 · Adquisición {#adquisicion .salto}
+
+## Qué fuentes se valoraron {#que-fuentes-se-valoraron}
+
+La adquisición «está relacionada tanto con el formato en que se descargan los datos como con la forma en que se obtuvieron» (Bloque 3, UD2). Antes de descargar nada se compararon cuatro fuentes con temperaturas españolas (Tabla \@ref(tab:fuentes)).
+
+::: compacta
+| Fuente | Resolución y periodo | Ventajas | Inconvenientes | Decisión |
+|:---------|:-------------|:------------------|:------------------|:-------|
+| Kaggle · *Earth Surface Temperature* (Berkeley Earth) | Mensual por ciudad; termina en 2013 | Ya limpia; fácil de usar | Sin datos diarios (no permite noches tropicales); se pierden los años más cálidos | Descartada |
+| AEMET OpenData | Diaria, oficial | Fuente primaria española | Exige clave de API y limita el periodo de cada petición: miles de llamadas | Descartada |
+| ECA&D (European Climate Assessment) | Diaria | Series europeas homogéneas | Mismas estaciones que GHCN-D, con registro y licencia | Alternativa |
+| **NOAA GHCN-Daily** | Diaria, desde el siglo XIX hasta hoy | Abierta, documentada, con banderas de calidad por valor; incluye los observatorios principales de AEMET | Series no homogeneizadas | **Elegida** |
+
+Table: (\#tab:fuentes) Fuentes valoradas en la fase de adquisición.
+:::
+
+GHCN-Daily (Menne et al., 2012) es la base de datos diarios de estaciones de superficie de la NOAA. Las series españolas proceden de los observatorios principales de AEMET y llegan por el intercambio internacional de la OMM. Tiene tres ventajas decisivas para la pregunta:
+
+- es **diaria**, lo que permite contar noches tropicales y días de calor;
+- está **al día**, porque incluye 2025 completo;
+- cada valor lleva una **bandera de calidad** documentada (Durre et al., 2010), lo que hace posible un filtrado explicable.
+
+## Qué se descargó y cómo {#que-se-descargo-y-como}
+
+El script `R/01_adquisicion.R` automatiza toda la fase:
+
+1. Descarga el catálogo de estaciones (`ghcnd-stations.txt`) y el inventario de variables (`ghcnd-inventory.txt`). Son ficheros de anchura fija, que se cortan por posición.
+2. Selecciona las estaciones de España con temperatura máxima y mínima desde 1961 o antes y hasta 2025 o después: **`r n_cand` candidatas**.
+3. Descarga el fichero diario de cada una (`by_station/<ID>.csv.gz`). En total son **`r n_bruto` registros** de máxima, mínima y precipitación. La descarga hace reintentos y borra los ficheros parciales si se corta la conexión.
+
+::: caja
+**Por qué así.** La información climática es dinámica: un dato que cambia y se amplía cada día. La UD2 lo llama el «metaproblema» de los datos que se actualizan. Por eso la adquisición no se hizo a mano sino con un script que se puede volver a ejecutar: cuando termine 2026, basta con lanzarlo de nuevo para actualizar todo el trabajo. Elegir la fuente primaria, y no una tabla ya resumida, es también una decisión de **veracidad**: cada cifra del dashboard se puede rastrear hasta el valor diario que la produjo.
+
+<span class="bloque b3">B3</span> fase de adquisición; información dinámica; requisitos únicos · <span class="bloque b2">B2</span> datos → información (DIKW)
+:::
+
+# Fase 2 · Formateado {#formateado}
+
+Formatear es «proporcionar alguna estructura para el significado de los datos y ordenarlos en categorías» (Fry, 2007). Los ficheros de GHCN-D tienen formato largo: una fila por estación, día y variable, con valores en décimas de grado y cuatro columnas de banderas. El script `R/02_formateado_filtrado.R` los transforma en una tabla útil:
+
+- **Estructura.** Del formato largo al ancho: una fila por estación y día, con máxima, mínima y precipitación.
+- **Unidades y tipos.** De décimas de °C a °C. La fecha pasa a tipo `Date`, y el año y el mes, a enteros.
+- **Metadatos legibles**, que después serán filtros, colores y textos de los tooltips:
+  - nombre normal en lugar del código («Madrid (Retiro)» en vez de `SP000003195`);
+  - provincia y comunidad autónoma, obtenidas por cruce espacial punto en polígono;
+  - **zona climática**, una de `r n_zonas`;
+  - **entorno**: costa si la estación está a 20 km o menos del mar, interior si no. Se calcula con la distancia real a la línea de costa de Natural Earth 1:10m;
+  - si la estación es capital de provincia;
+  - el **ámbito** (Península, Canarias o Melilla).
+
+Al dibujar el primer mapa aparecieron cuatro observatorios mediterráneos en mitad del mar (Figura \@ref(fig:longitudes)): en GHCN-D su longitud tiene el signo cambiado. En lugar de corregirlos a mano se escribió una regla general: si un punto no cae dentro de España pero su simétrico respecto al meridiano de Greenwich sí, se invierte el signo. La regla encontró los cuatro casos (Valencia, Alicante, San Javier y Torrevieja) y ningún falso positivo. Es la iteración *c* de la Tabla \@ref(tab:iteraciones): la representación obligó a volver al formateado.
+
+```{r longitudes, out.width = "70%", fig.cap = "Error de formato detectado al representar: cuatro observatorios tenían la longitud con el signo cambiado. Torrevieja se corrigió igualmente, aunque después no superó el filtro de completitud."}
+knitr::include_graphics("figuras/f06_longitudes.png")
+```
+
+::: caja
+**Por qué así.** Las categorías se crearon pensando en las fases siguientes. La zona y el entorno permiten filtrar y comparar (costa o interior en las burbujas animadas). El ámbito permite separar la España peninsular, como hace AEMET, para contrastar las cifras con las oficiales. El nombre legible es lo que el lector ve en tooltips y etiquetas: un código como `SPE00120341` no comunica nada. Formatear es, en este sentido, la primera decisión de diseño.
+
+<span class="bloque b3">B3</span> fase de formateado; iteración representación → formateado · <span class="bloque b2">B2</span> datos → información
+:::
+
+# Fase 3 · Filtrado {#filtrado}
+
+El filtrado «elimina todos los datos menos los de interés». El segundo principio de la UD2, **simplifica**, pide además buscar «la menor cantidad de datos que pueda transmitir algo». Se aplicaron cinco filtros, todos registrados automáticamente en un cuaderno de decisiones (`datos/procesados/registro_formateado_filtrado.md`).
+
+1. **Variables.** Solo temperatura máxima y mínima. La precipitación se guarda como dato auxiliar porque no forma parte de la pregunta.
+2. **Calidad.** Se descartan los `r n_desc` valores (`r p_desc`) que no superan los controles de calidad de GHCN-D (duplicados, consistencia interna, espacial y temporal, rachas). **Excepción:** se conservan los `r n_O` marcados solo como «atípico climatológico» (bandera O). Después se comprueba que la máxima no sea menor que la mínima y que los valores estén en un rango físico plausible. Ningún valor falló estas comprobaciones.
+3. **Periodo.** Años naturales completos de 1961 a 2025: 2026 aún no ha terminado. 1961–1990 es el periodo de referencia clásico de la OMM.
+4. **Completitud.** Un año es válido si tiene al menos 330 días con máxima y mínima y ningún mes con menos de 20 días: la falta de un mes de verano enfriaría artificialmente la media anual. Una estación entra si tiene al menos 50 de los 65 años válidos, 15 en 1961–1990 y 7 en 2016–2025. Las dos últimas condiciones anclan los dos extremos de la serie.
+5. **Duplicados.** Cuando una ciudad tiene varias estaciones se conserva una. Madrid tenía cinco y se queda Madrid-Retiro, en el centro urbano y con la serie más larga. Jerez y Morón se descartan en favor de Cádiz y Sevilla, capitales de provincia.
+
+La excepción de la bandera O merece explicación, porque es el mejor ejemplo de iteración del trabajo. En la primera versión se descartaban todos los valores marcados. Al revisar los récords en el minado, el de Valencia no aparecía: los 44,5 °C del 10 de agosto de 2023, la temperatura más alta registrada en la ciudad desde 1869 según AEMET (2023), habían sido eliminados por «atípicos» (Figura \@ref(fig:bandera)). Un control pensado para detectar errores estaba borrando justo los extremos que el trabajo quiere estudiar. Por eso se volvió al filtrado.
+
+```{r bandera, fig.cap = "Iteración minado → filtrado. El valor más alto del verano de 2023 en Valencia está marcado en GHCN-D como «atípico» (bandera O), pero AEMET lo confirma. Descartarlo habría rebajado precisamente los extremos que se estudian."}
+knitr::include_graphics("figuras/f07_bandera_O_valencia.png")
+```
+
+::: compacta
+| Paso | Estaciones | Qué queda fuera |
+|:-------------------------|------:|:------------------------------------------|
+| Estaciones españolas con máxima y mínima de 1961 a 2025 en GHCN-D | `r n_cand` | — |
+| Cumplen los criterios de completitud | `r n_compl` | `r n_cand - n_compl` series incompletas. Las más cercanas al umbral: `r paste(sprintf("%s (%d años válidos)", casi$nombre[1:2], casi$anios_validos[1:2]), collapse = " y ")`. |
+| Tras eliminar duplicados | **`r n_est`** | `r n_dup` estaciones duplicadas: cuatro de Madrid, Jerez y Morón. |
+
+Table: (\#tab:embudo) Embudo del filtrado de estaciones.
+:::
+
+El resultado son **`r n_est` observatorios** y `r n_dias` días: `r n_pen` en la Península, `r n_can` en Canarias y uno en Melilla; `r n_costa` de costa y `r n_int` de interior, repartidos en `r n_zonas` zonas. Faltan Asturias e Illes Balears porque sus series completas empiezan después de 1961.
+
+::: caja
+**Por qué así.** Los umbrales son conservadores y se fijaron *antes* de ver los resultados. Albacete y Salamanca se quedaron a dos o tres años del corte y no se rescataron: cambiar el criterio a posteriori para incluir una estación concreta habría sido una forma de sesgo. Eliminar duplicados evita que Madrid, con cinco estaciones, pese cinco veces más que Soria en la media. La excepción de la bandera O muestra que filtrar no es un trámite: es una decisión con consecuencias sobre la respuesta.
+
+<span class="bloque b3">B3</span> filtrado; principio *simplifica*; iteración minado → filtrado · <span class="bloque b2">B2</span> veracidad del dato de partida
+:::
+
+# Fase 4 · Minado {#minado}
+
+El minado es la fase de las matemáticas y la estadística: «discernir patrones o colocar los datos en un contexto matemático». Se hace en `R/03_minado.R`.
+
+## Indicadores {#indicadores}
+
+Se usan las definiciones de AEMET y de los índices de extremos ETCCDI de la OMM (Zhang et al., 2011), para que las cifras sean comparables con las oficiales (Tabla \@ref(tab:indicadores)). Los recuentos mensuales se escalan por los días con dato, para no infravalorar los meses con algún hueco.
+
+::: compacta
+| Indicador | Definición | Para qué subpregunta |
+|:--------------|:--------------------------------------|:--------------|
+| Temperatura media | (máxima + mínima) / 2, media anual o mensual | ¿Cuánto? |
+| Anomalía | Diferencia con la media 1961–1990 de la propia estación | ¿Cuánto? ¿Dónde? ¿Cuándo? |
+| Noche tropical / tórrida | Mínima ≥ 20 °C / ≥ 25 °C | ¿Cómo se nota? |
+| Día de calor / extremo | Máxima ≥ 35 °C / ≥ 40 °C | ¿Cómo se nota? |
+| Día de helada | Mínima < 0 °C | ¿Cómo se nota? |
+| Tendencia | Pendiente de Sen (°C por década) y test de Mann-Kendall | ¿Dónde? ¿Cuándo? |
+| Récord | Máxima absoluta de cada observatorio y su fecha | Ficha de *Tu ciudad* |
+
+Table: (\#tab:indicadores) Indicadores calculados en la fase de minado.
+:::
+
+## Anomalías y agregación {#anomalias-y-agregacion}
+
+Se trabaja con **anomalías** y no con temperaturas absolutas por dos razones. La primera es que comparar Soria (`r num(r_("Soria", "media_1961_1990_tmed"))` °C de media en 1961–1990) con Sevilla (`r num(r_("Sevilla", "media_1961_1990_tmed"))` °C) en una misma escala esconde el cambio, que es lo que interesa. La segunda es que la serie peninsular se calcula como **media de las anomalías** de las estaciones con dato cada año (entre `r rango_pen[1]` y `r rango_pen[2]`). Si se promediaran temperaturas, un año en que faltara Sevilla parecería más frío. Con anomalías, la composición de la muestra no altera el resultado. Canarias y Melilla se tratan aparte, como hace AEMET, porque tienen otro clima.
+
+## Tendencias {#tendencias}
+
+La tendencia se mide con la **pendiente de Sen** (Sen, 1968), que es la mediana de las pendientes entre todos los pares de años. La significación se evalúa con el **test de Mann-Kendall** (Mann, 1945; Kendall, 1975). Se eligieron porque no suponen normalidad y porque un año extremo no arrastra el resultado. Como comprobación se calculó también la recta de mínimos cuadrados, y las dos coinciden (Tabla \@ref(tab:tendencias)): la conclusión no depende del método.
+
+::: compacta
+| España peninsular, 1961–2025 | Pendiente de Sen | Mínimos cuadrados | Mann-Kendall |
+|:-------------------------|------:|------:|------:|
+| Temperatura media (°C/década) | `r signo(k_sen, 3)` | `r signo(k_mco, 3)` | p < 0,001 |
+| Temperatura máxima (°C/década) | `r signo(k_tmax, 3)` | `r signo(k_tmax_m, 3)` | p < 0,001 |
+| Temperatura mínima (°C/década) | `r signo(k_tmin, 3)` | `r signo(k_tmin_m, 3)` | p < 0,001 |
+| Noches tropicales (noches/década) | `r signo(k_nt_sen, 2)` | `r signo(tv("noches_trop", campo = "mco_decada"), 2)` | p < 0,001 |
+| Días ≥ 35 °C (días/década) | `r signo(k_d35_sen, 2)` | `r signo(tv("dias_35", campo = "mco_decada"), 2)` | p < 0,001 |
+| Días de helada (días/década) | `r signo(k_hel_sen, 2)` | `r signo(tv("dias_helada", campo = "mco_decada"), 2)` | p = `r num(tv("dias_helada", campo = "p_mk"), 3)` |
+
+Table: (\#tab:tendencias) Tendencias de la España peninsular. Los dos métodos dan la misma respuesta.
+:::
+
+## Lo que dicen los datos {#lo-que-dicen-los-datos}
+
+Cada subpregunta tiene una respuesta clara.
+
+- **¿Cuánto?** La media de 1996–2025 está `r signo(k_anom, 2)` °C por encima de la de 1961–1990. Desde 1991, `r n_sobre` de los `r n_ult` años han sido más cálidos que la referencia; la única excepción es `r anio_bajo`. En 1961–1990 lo fueron `r n_ref_sobre` de 30, como corresponde a un periodo de referencia. El año más frío fue `r frio$anio` (`r signo(frio$anom_tmed)` °C). Los cuatro más cálidos son `r paste(sprintf("%d (%s °C)", top4$anio, signo(top4$anom_tmed)), collapse = ", ")` (Figura \@ref(fig:anomalia)).
+- **¿Dónde?** En `r n_sig` de los `r n_est` observatorios la tendencia es positiva y significativa. Va de `r signo(t_min_sig$sen_decada, 2)` °C/década en `r t_min_sig$nombre` a `r signo(t_max$sen_decada, 2)` en `r t_max$nombre`. La excepción es **Tarifa** (`r signo(tarifa$sen_decada, 2)`, p = `r num(tarifa$p_mk, 2)`), barrida por el viento del Estrecho y rodeada de mar (Figura \@ref(fig:mapa)). Canarias se calienta a un ritmo parecido (`r signo(k_can_sen, 2)` °C/década).
+- **¿Cuándo?** El verano es la estación que más se calienta (`r se("Verano")` °C/década), seguido de la primavera (`r se("Primavera")`), el otoño (`r se("Otoño")`) y el invierno (`r se("Invierno")`) (Figura \@ref(fig:estaciones)). Las máximas suben más deprisa (`r signo(k_tmax, 2)`) que las mínimas (`r signo(k_tmin, 2)`).
+- **¿Cómo se nota?** Las noches tropicales han pasado de `r num(k_nt_ref, 1)` a `r num(k_nt_rec, 1)` al año por observatorio (×`r num(k_nt_rec / k_nt_ref, 1)`). Los días ≥ 35 °C, de `r num(k_d35_ref, 1)` a `r num(k_d35_rec, 1)`. Los días de helada, de `r num(k_hel_ref, 1)` a `r num(k_hel_rec, 1)`. `r n_rec15` de los `r n_est` récords de temperatura máxima son de 2015 o posteriores, y `r n_rec2223` se batieron solo en 2022 y 2023 (Figura \@ref(fig:noches)).
+
+```{r anomalia, fig.cap = "¿Cuánto? Anomalía anual de la temperatura media en la España peninsular. El color repite la información de la altura (codificación redundante) y la media móvil de 11 años añade el modelo estadístico que separa la tendencia del ruido."}
+knitr::include_graphics("figuras/f02_anomalia_anual.png")
+```
+
+```{r mapa, fig.cap = "¿Dónde? Tendencia por observatorio. Tarifa, la única sin tendencia significativa, se distingue también por la forma (rombo), no solo por el color, para que la diferencia no dependa de distinguir tonos."}
+knitr::include_graphics("figuras/f03_mapa_tendencias.png")
+```
+
+```{r estaciones, fig.cap = "¿Cuándo? Tendencia de la anomalía media de cada estación del año. Un gráfico de barras ordenado es la forma más precisa de comparar cuatro magnitudes (posición sobre una escala común)."}
+knitr::include_graphics("figuras/f05_estaciones_del_anio.png")
+```
+
+```{r noches, out.width = "92%", fig.cap = "¿Cómo se nota? Noches tropicales al año en cada observatorio, 1961–1990 frente a 1996–2025 (diagrama de puntos de Cleveland). Ordenar por el valor actual convierte la tabla en un ranking legible de un vistazo."}
+knitr::include_graphics("figuras/f04_noches_tropicales.png")
+```
+
+## Comprobación con fuentes oficiales y con el campo {#comprobacion}
+
+Un buen minado también busca lo que podría desmentir la conclusión. Se hicieron tres comprobaciones.
+
+1. **Los años más cálidos coinciden con AEMET.** El informe sobre el estado del clima de España 2025 (AEMET y MITECO, 2026) sitúa 2022 como el año más cálido, 2023 como el segundo, y 2025 empatado con 2024 como tercero. Nuestro orden (`r paste(top4$anio, collapse = " > ")`) es coherente.
+2. **La magnitud es razonable.** AEMET estima, con su red completa y homogeneizada, un aumento de unos 1,75 °C desde 1961. La tendencia lineal de nuestra red da algo más: `r signo(k_sen, 2)` °C/década × 6,5 décadas ≈ `r num(lin65, 1)` °C. La diferencia es esperable en una red con más peso urbano y sin homogeneizar (apartado \@ref(veracidad)). La cifra que se comunica en titulares, `r signo(k_anom)` °C, compara dos medias de 30 años y es más conservadora.
+3. **¿Es solo la isla de calor?** Las ciudades retienen calor por la noche (Oke, 1982). Si el calentamiento fuera solo urbano, las mínimas de las ciudades subirían mucho más que las máximas, y las estaciones rurales no se calentarían. La Figura \@ref(fig:isla) muestra otra cosa. En los dos observatorios rurales (Daroca y Molina de Aragón) las **máximas suben como en las ciudades** (`r signo(w[nombre == "Daroca", tmax], 2)` y `r signo(w[nombre == "Molina de Aragón", tmax], 2)` frente a una mediana de `r signo(med_urb_tmax, 2)`). Las **mínimas suben menos** (`r signo(w[nombre == "Daroca", tmin], 2)` y `r signo(w[nombre == "Molina de Aragón", tmin], 2)` frente a `r signo(med_urb_tmin, 2)`). La isla de calor existe y explica parte del calentamiento nocturno, pero el calentamiento de fondo también aparece en el campo.
+
+```{r isla, out.width = "72%", fig.cap = "Comprobación de veracidad. En el campo, las máximas suben como en la ciudad y las mínimas suben menos: la isla de calor explica parte del calentamiento nocturno, no el calentamiento."}
+knitr::include_graphics("figuras/f09_isla_de_calor.png")
+```
+
+::: caja
+**Por qué así.** El Bloque 2 recomienda **añadir modelos estadísticos** a los gráficos: la media móvil y la tendencia separan la señal del ruido interanual, que es enorme en clima. En términos de Kahneman (2011), el Sistema 1 ve en un instante que las franjas se vuelven rojas, y el test de Mann-Kendall es el trabajo del Sistema 2: comprueba que el patrón no es casualidad antes de afirmarlo. También se tuvo presente la diapositiva *cum hoc ergo propter hoc* del Bloque 1: los datos muestran **que** España se calienta, no **por qué**. Por eso el dashboard no atribuye causas; para eso remite a AEMET y al IPCC.
+
+<span class="bloque b3">B3</span> minado (estadística y minería de datos) · <span class="bloque b2">B2</span> modelos estadísticos en los gráficos; Sistema 1 y Sistema 2; información → conocimiento · <span class="bloque b1">B1</span> correlación no implica causalidad
+:::
+
+# Fase 5 · Representación {#representacion .salto}
+
+La representación elige la forma básica de los datos. Es la fase que más veces obligó a revisar las anteriores: Monserrat advierte que «la forma en que se elige representar los datos puede influir en qué datos se adquieren y qué piezas se extraen».
+
+## Del mensaje al gráfico {#del-mensaje-al-grafico}
+
+Cada gráfico se eligió con el método de Zelazny (2001) visto en el Bloque 1: primero el **mensaje**, después el **tipo de comparación** que implica y, por último, la **forma**. La Tabla \@ref(tab:zelazny) recoge las decisiones y las alternativas descartadas.
+
+::: compacta
+| Mensaje (título del gráfico) | Comparación | Forma elegida | Alternativa descartada y por qué |
+|:----------------------|:----------|:----------------|:-----------------------------------|
+| «65 años en 65 franjas» | Serie temporal | Franjas de calentamiento (Hawkins, 2018) | Línea de temperatura absoluta: la escala de 13–17 °C aplana un cambio de 1 °C. |
+| «34 de los últimos 35 años han sido más cálidos…» | Serie temporal frente a una referencia | Barras de anomalía con línea base en 0 y media móvil | Línea sola: oculta qué años quedan por encima o por debajo de la referencia. |
+| «Todos los observatorios se calientan… menos uno» | Espacial + ranking | Mapa de símbolos coloreados por tendencia | Coropletas por provincia: un observatorio no representa una provincia entera y el área dominaría la percepción. |
+| «El verano es la estación que más se calienta» | Serie temporal × ciclo anual | Mapa de calor año × mes | Doce líneas superpuestas (una por mes): ilegibles. El mapa de calor es la forma del Bloque 2 para muchos datos. |
+| «Las noches tropicales se disparan» | Antes y después por elemento | Diagrama de puntos de Cleveland (*dumbbell*) | Barras agrupadas: el doble de tinta. *Slopegraph*: veinte etiquetas solapadas. |
+| «¿Cuánto más cálido que en 1961–1990?» (tu ciudad) | Uno frente a muchos | Línea resaltada sobre las demás en gris | Seleccionar solo una serie: se pierde el contexto de si la ciudad es típica o excepcional. |
+| «El viaje hacia el calor» | Correlación que evoluciona | Burbujas animadas (Rosling, 2006) | Gráfico de dispersión estático: no muestra el desplazamiento común. |
+| «El calendario del calor nocturno» | Distribución dentro del año | Mapa de calor semana × año | Histograma por año: 65 histogramas imposibles de comparar. |
+
+Table: (\#tab:zelazny) Método de Zelazny: del mensaje a la forma.
+:::
+
+```{r franjas, fig.cap = "Las franjas de calentamiento son una elipsis visual: no tienen ejes ni números, solo color. Funcionan como portada y gancho (nivel visceral de Norman); las cifras precisas están en los gráficos que las acompañan."}
+knitr::include_graphics("figuras/f01_franjas.png")
+```
+
+## Percepción: qué canal para cada dato {#percepcion-que-canal-para-cada-dato}
+
+El ranking de Cleveland y McGill (1984), visto en el Bloque 2, ordena los canales visuales por la precisión con que se leen: posición sobre una escala común, longitud, ángulo, área y color. De ahí salen cuatro reglas.
+
+- Las comparaciones cuantitativas que importan usan **posición o longitud**: barras, puntos y líneas.
+- El **color** se reserva para tres usos:
+  - cuando la cantidad es secundaria y lo que importa es el patrón (franjas, mapas de calor);
+  - como **codificación redundante** (las barras de anomalía tienen altura y color);
+  - para la variable geográfica, donde la posición ya está ocupada por la latitud y la longitud.
+- Como el color se lee con menos precisión, cada mapa tiene su complemento preciso: el diagrama de puntos, los tooltips y la tabla de *Datos y método*.
+- **Nunca** se usa área para codificar cantidad (no hay gráficos de tarta ni burbujas proporcionales), ni 3D, ni doble eje.
+
+## Color {#color}
+
+El color se asignó por la función que cumple, no por gusto.
+
+- **Divergente para anomalías y tendencias.** Se usa la paleta RdBu de ColorBrewer (Harrower y Brewer, 2003), invertida para que el azul sea más frío y el rojo más cálido. El centro, gris claro, está en 0, y el Bloque 2 insiste en usar una escala divergente solo cuando el centro tiene significado. Aquí lo tiene: la media de 1961–1990. Los límites son simétricos (±2,3 °C en anomalías y ±0,6 °C/década en tendencias), para que un mismo tono signifique lo mismo a los dos lados y para no caer en las «escalas de color restringidas» del Bloque 2.
+- **Semántica cálido/frío.** Rojo y azul son las asociaciones más fuertes con la temperatura en la psicología del color (Heller, 2004). El rojo, además, es el color que más avanza en la percepción del tono de Munsell: atrae la mirada hacia el final de las series, que es el clímax de la historia.
+- **Categorías con significado propio.** Las categorías ocupan tonos que no se confunden con la escala divergente:
+  - **morado** para las noches tropicales (la noche);
+  - **naranja** para los días de calor (el sol);
+  - **azul petróleo y teja** para costa e interior (el mar y la tierra).
+- **Sin arcoíris.** La escala arcoíris por defecto (Figura \@ref(fig:refinado), izquierda) crea fronteras artificiales y no tiene un orden perceptivo. Se sustituyó.
+- **Accesibilidad.** RdBu es apta para las formas comunes de daltonismo. La separación de los pares de categorías (noche/día y costa/interior) se comprobó con un simulador de daltonismo, midiendo la distancia de color ΔE en el espacio OKLab. Además, ninguna diferencia importante depende solo del color: Tarifa tiene otra forma, y las categorías tienen etiqueta directa.
+- **Contraste simultáneo.** Siguiendo a Chevreul, los fondos son blancos o grises muy claros. Así un mismo rojo se percibe igual en todos los paneles y los grises de contexto no compiten con los colores de los datos.
+
+## Forma, Gestalt y composición {#forma-gestalt-y-composicion}
+
+- **Elementos de Wong.** El trabajo usa los elementos conceptuales de Wong (1993) con un papel fijo:
+  - el **punto** es el observatorio (mapas, diagrama de puntos, burbujas);
+  - la **línea** es el tiempo (series, media móvil);
+  - el **plano** es el año (franjas, celdas del mapa de calor).
+- **Leyes de la Gestalt.** Cada una tiene un uso concreto:
+  - *Semejanza*: el mismo color significa lo mismo en todos los gráficos y en las dos herramientas.
+  - *Proximidad* y *cerramiento*: las cuatro cifras clave forman un grupo dentro de tarjetas, y cada gráfico vive en su panel.
+  - *Destino común*: en la animación, las burbujas se desplazan juntas hacia arriba y a la derecha, y ese movimiento compartido *es* el mensaje.
+  - *Figura y fondo*: España en beige claro sobre países vecinos casi blancos, y la serie elegida en color sobre las demás en gris.
+- **Peso visual y lectura.** Siguiendo a Arnheim (1974), la masa roja oscura al final de las franjas desequilibra la composición hacia la derecha, hacia el presente. La página se ordena en Z (Figura \@ref(fig:boceto)), con la zona primaria arriba a la izquierda y los gráficos numerados del 1 al 4 en el orden de las subpreguntas.
+
+## Tipografía {#tipografia}
+
+Se usa una sola familia, **Segoe UI**, una lineal (palo seco) humanista según la clasificación Vox-ATypI del Bloque 1. Es muy legible en pantalla y en cuerpos pequeños, que es donde se leen los ejes y los tooltips. La jerarquía se marca solo con tamaño y peso:
+
+- título del panel en negrita;
+- subtítulo explicativo en gris;
+- ejes en gris pequeño.
+
+Los números siguen las convenciones del español: coma decimal, «°C» separado del número y raya en los intervalos (1961–1990).
+
+::: caja
+**Por qué así.** La representación es donde la pregunta se convierte en forma. Cada decisión de la Tabla \@ref(tab:zelazny) parte del mensaje, no del tipo de gráfico disponible. Esa es la diferencia entre «hacer un gráfico» y responder una pregunta.
+
+<span class="bloque b1">B1</span> Zelazny; Wong; Arnheim; Gestalt; teoría del color (Munsell, Chevreul, Heller); tipografía Vox; dirección de lectura · <span class="bloque b2">B2</span> Cleveland-McGill; escala divergente con centro significativo; mapa de calor para muchos datos; precauciones con las coropletas · <span class="bloque b3">B3</span> representación; requisitos únicos
+:::
+
+# Fase 6 · Refinado {#refinado}
+
+El refinado usa «métodos de diseño gráfico para mejorar la representación: estableciendo una jerarquía, usando el color…» (Bloque 3, UD2). La Figura \@ref(fig:refinado) muestra el mismo gráfico antes y después. La Tabla \@ref(tab:refinado) enumera los cambios y el principio que justifica cada uno.
+
+```{r refinado, fig.cap = "Refinado del gráfico de anomalías. Izquierda: el primer borrador con las opciones por defecto (arcoíris, fondo gris, leyenda continua, sin mensaje). Derecha: la versión final, con paleta divergente centrada en 0, título que enuncia la conclusión, anotación directa y modelo estadístico (media móvil)."}
+knitr::include_graphics("figuras/f08_refinado_antes_despues.png")
+```
+
+::: compacta
+| Refinamiento | Principio | Bloque |
+|:-----------------------------------|:-----------------------------------|:--|
+| Títulos que enuncian la conclusión con un verbo («El verano es la estación que más se calienta») en lugar de describir el gráfico | Titulares; mensaje antes que gráfico (Zelazny, Knaflic) | B1 |
+| Anotaciones directas en los puntos clave (2022, 1972, Tarifa, el récord de Valencia) | Agrupar, resaltar, anotar | B1, B2 |
+| Etiquetas directas en lugar de leyendas siempre que es posible | Reducir la carga de memoria | B2 |
+| Rejilla fina y gris, sin bordes, sin fondo gris, sin 3D | Proporción de tinta-dato; eliminar *chartjunk* (Tufte, 2001) | B2, B3 |
+| Barras ancladas en 0, que aquí es la media de referencia | Errores de línea base | B2 |
+| Escala divergente simétrica e idéntica en todos los gráficos de anomalía | Consistencia; evitar escalas de color restringidas | B2 |
+| En *Tu ciudad* el eje no cambia de escala al cambiar de observatorio | Rango del eje y percepción del efecto (Witt, 2019) | B2 |
+| Los años sin datos completos se dejan como hueco (líneas) o punto hueco (mapa animado), sin interpolar | Veracidad; no inventar datos | B2, B3 |
+| Unidades en el subtítulo, coma decimal, fuente y método visibles | Credibilidad; conocer a la audiencia | B1, B3 |
+| Una sola serie en color y el resto en gris (énfasis) | Figura y fondo; resaltar | B1, B2 |
+| Forma redundante (rombo con borde oscuro, porque su color casi blanco apenas se ve) para «no significativo» y tabla como alternativa accesible | Accesibilidad; nunca solo color | B1 |
+
+Table: (\#tab:refinado) Refinamientos aplicados y su justificación.
+:::
+
+Los errores de la UD4 del Bloque 3 se revisaron uno por uno: escalas engañosas, 3D para datos 2D, áreas para representar cantidades y demasiada información en poco espacio. Del último salió la decisión de mostrar en el dashboard solo las **20 estaciones** donde más han aumentado las noches tropicales. La figura completa con las `r n_est` queda para la memoria (Figura \@ref(fig:noches)), que se lee con calma.
+
+::: caja
+**Por qué así.** Refinar no es decorar: cada cambio de la Tabla \@ref(tab:refinado) quita una ambigüedad o un esfuerzo al lector. La prueba es la Figura \@ref(fig:refinado). El borrador contiene exactamente los mismos datos, pero no dice nada hasta que se estudia; la versión final se entiende en cinco segundos.
+
+<span class="bloque b1">B1</span> titulares; anotaciones y *callouts*; énfasis · <span class="bloque b2">B2</span> errores a evitar (línea base, escalas restringidas, Witt); tinta-dato · <span class="bloque b3">B3</span> refinado; errores de la UD4; Tufte
+:::
+
+# Fase 7 · Interacción {#interaccion}
+
+La interacción añade «métodos para manipular los datos o controlar qué características son visibles». Su organización sigue el mantra de Shneiderman (1996): *primero una visión general, después zoom y filtro, y detalles bajo demanda* (Tabla \@ref(tab:shneiderman)).
+
+::: compacta
+| Paso del mantra | En el dashboard de R | En Tableau |
+|:-------------|:----------------------------------------|:-------------------------------|
+| **Visión general** | Página *El tablero*: franjas, cuatro cifras y cuatro gráficos sin necesidad de tocar nada | Panel *España* |
+| **Zoom y filtro** | Barra de rango temporal en el gráfico 1; selección de un observatorio en el mapa, en una línea o con el buscador; desplegable del calendario | Acción de parámetro *Observatorio elegido* (mapa, líneas o lista) |
+| **Detalles bajo demanda** | Tooltips en todos los gráficos; ficha del observatorio; tabla ordenable, filtrable y descargable | Tooltips; ficha del observatorio |
+| **Relacionar** | Mapa ↔ diagrama de noches tropicales enlazados (*linking and brushing* con crosstalk) | Acciones de resaltado mapa ↔ diagrama |
+
+Table: (\#tab:shneiderman) Mantra de Shneiderman aplicado a los dos dashboards.
+:::
+
+Hay tres decisiones de interacción que conviene justificar.
+
+- **Personalizar para implicar.** La página *Tu ciudad* existe porque la pregunta que se hace cualquier lector después de ver la media nacional es «¿y en mi ciudad?». Al elegir un observatorio se actualizan cuatro elementos:
+  - la ficha (tendencia, temperatura media antes y ahora, noches tropicales, días de calor, año más cálido y récord);
+  - las tres series, con la ciudad en color y el resto en gris como contexto;
+  - el calendario semanal de noches tropicales.
+
+  Es el nivel reflexivo de Norman y el DataPOV del lector.
+- **Animar para contar, no para analizar.** Robertson et al. (2008) mostraron que la animación es eficaz para *presentar* una tendencia, pero peor que los gráficos estáticos para *analizarla*. Por eso las animaciones viven en su propia página (*En movimiento*), arrancan solo cuando el lector pulsa ▶, tienen una barra para detenerse en cualquier año y van acompañadas de un cuadro *Qué ver* que resume lo que hay que mirar. El análisis preciso sigue en los gráficos estáticos.
+- **Pocas opciones, objetivos grandes.** Según la ley de Hick, el tiempo de decisión crece con el número de opciones. Por eso hay solo cuatro páginas y un único selector por página. Según la ley de Fitts, se tarda menos en alcanzar objetivos grandes. Por eso los puntos del mapa responden en un área mayor que el propio punto, y los botones de navegación de Tableau son amplios. Las dos leyes se vieron en el seminario de Tableau del Bloque 2.
+
+Lo que **no** se añadió también es una decisión. No hay selectores libres de variables ni filtros encadenados, porque convertirían un dashboard explicativo en una herramienta de exploración sin rumbo. La estructura es la *copa de martini* de Segel y Heer (2010): un tallo guiado por el autor (la primera página, que se lee en orden) y una copa abierta al lector (*Tu ciudad* y la tabla).
+
+::: caja
+**Por qué así.** Cada interacción responde a una necesidad de la audiencia. La visión general da la respuesta, *Tu ciudad* la hace personal, la animación la hace memorable y la tabla la hace comprobable. La UD2 advierte que la interacción «también puede afectar a la etapa de refinado y minado». Aquí lo hizo: la iteración *d* de la Tabla \@ref(tab:iteraciones) salió de las necesidades de Tableau.
+
+<span class="bloque b3">B3</span> interacción; mantra de Shneiderman · <span class="bloque b2">B2</span> leyes de Hick y Fitts (seminario de Tableau) · <span class="bloque b1">B1</span> nivel reflexivo; DataPOV
+:::
+
+# La historia de los datos {#historia .salto}
+
+Los dashboards y el vídeo no son una colección de gráficos: cuentan una historia. Siguiendo al Bloque 1, se distinguen el **tema** (el calentamiento cercano, el que se nota en casa), la **trama** (el paso del azul al rojo en 65 años) y la **historia** concreta que se cuenta con estos datos y estos personajes.
+
+## Estructura en tres actos {#estructura-en-tres-actos}
+
+La historia sigue la estructura clásica en tres actos y la pirámide de Freytag (Tabla \@ref(tab:actos)). En la clasificación de formas de Vonnegut (2005) sería una historia «de mal en peor», con un final abierto: no se cierra con una catástrofe, sino con una pregunta al lector sobre su ciudad.
+
+::: compacta
+| Acto (Freytag) | Contenido | En el dashboard | En el vídeo |
+|:------------|:------------------------------|:--------------------|:----------------|
+| **I · Planteamiento** (exposición) | 1961–1990: años fríos y cálidos se alternan; es el «clima normal» de nuestros padres. | Franjas (mitad izquierda); periodo de referencia sombreado en el gráfico 1 | 0:20–0:45 |
+| **II · Nudo** (acción creciente) | Desde los noventa, 34 de 35 años por encima. Se calienta en casi todas partes (subtrama: Tarifa), sobre todo en verano, y las noches dejan de refrescar. | Gráficos 1 → 2 → 3 → 4 | 0:45–1:45 |
+| **Clímax** | 2022–2025, los cuatro años más cálidos; récords de 2022 y 2023; la «ola roja». | Cifra «2022–2025»; página *En movimiento* | 1:45–2:20 |
+| **III · Desenlace** | ¿Y en mi ciudad? Valencia: de `r num(v_nt0, 0)` a `r num(v_nt1, 0)` noches tropicales y el récord de 44,5 °C. Final abierto: ¿qué pasará si el ritmo sigue igual? | Página *Tu ciudad* | 2:20–3:00 |
+
+Table: (\#tab:actos) Estructura narrativa en tres actos.
+:::
+
+El vídeo empieza ***in media res***, una de las estructuras narrativas del Bloque 1: arranca en el clímax («10 de agosto de 2023, Valencia, 44,5 °C, la temperatura más alta en más de siglo y medio»), vuelve a 1961 y recorre la historia hasta regresar al punto de partida.
+
+## Personajes {#personajes}
+
+- **Protagonista: la temperatura de la España peninsular.** Su evolución es el hilo de la historia.
+- **Personajes secundarios: las ciudades.** Cada una aporta un matiz:
+  - **Valencia**: el récord y las noches;
+  - **Madrid**: de `r num(r_("Madrid (Retiro)", "media_1961_1990_dias_35"), 0)` a `r num(r_("Madrid (Retiro)", "media_1996_2025_dias_35"), 0)` días ≥ 35 °C al año;
+  - **Murcia**: el calor extremo, de `r num(r_("Murcia", "media_1961_1990_dias_35"), 0)` a `r num(r_("Murcia", "media_1996_2025_dias_35"), 0)` días ≥ 35 °C;
+  - **Barcelona**: de `r num(r_("Barcelona", "media_1961_1990_noches_trop"), 0)` a `r num(r_("Barcelona", "media_1996_2025_noches_trop"), 0)` noches tropicales.
+- **Contrapunto: Tarifa.** Es la única sin tendencia significativa. Lejos de debilitar la historia, la hace creíble: los datos no se han elegido para que todo encaje.
+- **Testigos: Daroca y Molina de Aragón**, los observatorios rurales. Protagonizan la subtrama de la isla de calor (Figura \@ref(fig:isla)).
+- **La heroína es la audiencia** (Duarte, 2010). El dashboard hace de mentor.
+
+## Figuras retóricas visuales {#figuras-retoricas-visuales}
+
+El Bloque 1 trasladó las figuras retóricas al lenguaje visual. Estas son las que usa el trabajo:
+
+- **Elipsis.** Las franjas omiten ejes, números y leyenda, y dejan solo el color: se entienden sin explicación.
+- **Antítesis.** Azul frente a rojo, y 1961–1990 frente a 1996–2025 en cada comparación antes → ahora.
+- **Paralelismo.** Las cuatro subpreguntas tienen la misma estructura (¿Cuánto? ¿Dónde? ¿Cuándo? ¿Cómo se nota?), el mismo formato de título y los mismos colores. El dashboard de Tableau repite la gramática del de R.
+- **Metáfora.** «La ola roja» (el mapa animado que se tiñe) y «el viaje hacia el calor» (las burbujas que avanzan).
+- **Sinécdoque y metonimia.** Las `r n_pen` estaciones peninsulares representan a España (la parte por el todo) y un observatorio representa a su ciudad. La limitación se explica en el apartado \@ref(veracidad).
+- **Gradación.** La primera página va de lo general a lo particular: país, observatorios, estaciones del año, noches. *Tu ciudad* cierra en lo personal.
+- **Hipérbole: evitada a propósito.** No hay ejes recortados para exagerar, ni palabras como «infierno» o «apocalipsis»: la veracidad es la condición de la persuasión.
+
+## Siembra y recogida {#siembra-y-recogida}
+
+La técnica de *planting & payoff* del Bloque 1 consiste en sembrar un detalle al principio y recogerlo al final. El trabajo la usa tres veces.
+
+- **Las cuatro últimas franjas.** Son las más oscuras: el lector las ve antes de saber qué significan. Se recogen en la cifra «2022–2025» y en la anotación del gráfico 1.
+- **Tarifa.** La respuesta en tres frases dice que «solo Tarifa se mantiene», y el mapa la señala con su propia forma y una etiqueta.
+- **Valencia en el vídeo.** El vídeo empieza en Valencia y termina en *Tu ciudad* con Valencia seleccionada, donde la ficha muestra el récord del principio.
+
+## El dashboard como estructura narrativa {#el-dashboard-como-estructura-narrativa}
+
+Cada página es un capítulo:
+
+- *El tablero* es la respuesta;
+- *Tu ciudad*, la experiencia personal;
+- *En movimiento*, el clímax;
+- *Datos y método*, los créditos y la letra pequeña que da credibilidad.
+
+Dentro de la primera página, el recorrido en Z, la numeración de los gráficos y los títulos-mensaje guían la lectura sin necesidad de instrucciones (Figura \@ref(fig:boceto)).
+
+<div class="caja-gris concepto"><span class="bloque b1">B1</span> tema, trama e historia; CAST y 5W+H; tres actos, Freytag y Vonnegut; *in media res*; figuras retóricas; *planting & payoff*; rol de mentor; DataPOV · <span class="bloque b3">B3</span> «una visualización adecuada es un tipo de narrativa que proporciona respuestas claras»</div>
+
+# El dashboard en R {#dashboard-r .salto}
+
+El dashboard en R (`dashboard_R/dashboard_clima.html`) se construyó con **flexdashboard** (estructura de páginas y paneles), **plotly** (gráficos interactivos y animaciones; Sievert, 2020), **ggplot2** (figuras estáticas y mapa base; Wickham, 2016), **crosstalk** (enlace entre gráficos sin servidor), **DT** (tabla) y algo de JavaScript propio para conectar la selección de un observatorio con su ficha y su calendario. Se genera como un único archivo HTML de unos 12 MB que funciona sin conexión y sin instalar nada. Todas las cifras de los textos se calculan al compilar, de modo que el relato y los gráficos no pueden contradecirse. Las Figuras \@ref(fig:capr1) a \@ref(fig:capr4) muestran sus cuatro páginas.
+
+```{r capr1, fig.cap = "Página «El tablero». Zona primaria a la izquierda (pregunta, respuesta en tres frases, clave de colores e instrucciones de interacción); arriba, las franjas y las cuatro cifras clave; debajo, los gráficos 1–4, uno por subpregunta."}
+knitr::include_graphics("figuras/capturas/r_1.png")
+```
+
+**El tablero** es la visión general. Sigue la idea de dashboard de Few (2006): reunir la información más importante para cumplir un objetivo de forma que se lea de un vistazo. Aquí el objetivo es responder a la pregunta. La respuesta (barra lateral, franjas y cifras) cabe en la primera pantalla, y los gráficos que la justifican siguen justo debajo. Tiene cuatro elementos:
+
+- **Franjas** de calentamiento a todo lo ancho.
+- **Cuatro tarjetas** con minigráficos (*sparklines*) para las cifras clave.
+- **Cuatro gráficos interactivos**:
+  1. barras de anomalía con media móvil, anotaciones y barra de rango para hacer zoom en un periodo;
+  2. mapa de tendencias con Canarias en un recuadro y Tarifa anotada;
+  3. mapa de calor año × mes;
+  4. diagrama de puntos de las 20 estaciones donde más han aumentado las noches tropicales.
+- **Enlace mapa ↔ diagrama.** Pulsar un observatorio en el mapa lo resalta en el diagrama (si está entre sus 20), y al revés.
+
+```{r capr2, out.width = "80%", fig.cap = "Página «Tu ciudad», con Valencia seleccionada. La ficha resume el observatorio; las tres series lo destacan sobre los demás en gris; el calendario muestra cómo la temporada de noches tropicales empieza antes y termina después."}
+knitr::include_graphics("figuras/capturas/r_2.png")
+```
+
+**Tu ciudad** permite elegir un observatorio de tres formas: pulsando en el mapa, pulsando su línea o escribiendo su nombre. Toda la página se actualiza. El **calendario del calor nocturno** (semanas × años) es el gráfico que mejor resume la experiencia: en Valencia la mancha morada de noches tropicales se ensancha década a década hacia junio y hacia octubre.
+
+```{r capr3, fig.cap = "Página «En movimiento», capturada en el último fotograma de las dos animaciones. Izquierda: las burbujas (observatorios) se han desplazado desde su posición inicial (puntos grises) hacia más noches tropicales y más días de calor. Derecha: el mapa de anomalías de 2025."}
+knitr::include_graphics("figuras/capturas/r_3.png")
+```
+
+**En movimiento** contiene las dos animaciones.
+
+- **El viaje hacia el calor**, al estilo de Hans Rosling: cada burbuja es un observatorio que avanza año a año en el plano noches tropicales × días ≥ 35 °C (media móvil de 5 años). El color distingue costa e interior, y unos puntos grises fijos marcan la posición de partida para que el desplazamiento sea evidente.
+- **La ola roja**: el mapa de anomalías de cada año, que se tiñe de rojo a medida que pasan las décadas.
+
+Cada animación tiene su cuadro *Qué ver* con las cifras que hay que mirar.
+
+```{r capr4, out.width = "92%", fig.cap = "Página «Datos y método». La tabla de los 39 observatorios es la alternativa accesible a los gráficos (ordenable, filtrable y descargable en CSV o Excel); debajo, la pregunta, los datos, los criterios, los indicadores, las limitaciones y las herramientas."}
+knitr::include_graphics("figuras/capturas/r_4.png")
+```
+
+**Datos y método** cierra el dashboard con dos elementos:
+
+- **la tabla completa**, coloreada con la misma escala de tendencias que el mapa;
+- **el método**, resumido para el público general: datos, criterios, indicadores, limitaciones y herramientas.
+
+Es la respuesta al lector escéptico y la garantía de veracidad del conjunto.
+
+# El dashboard en Tableau {#dashboard-tableau .salto}
+
+El dashboard en Tableau (`tableau/clima_espana.twbx`) cuenta la misma historia con las mismas cifras. Lee una tabla preparada por `R/04_datos_tableau.R` a partir de los mismos datos procesados. En ella, la columna *Tipo* distingue tres clases de fila: una por observatorio y año, una por año para el agregado «España peninsular» y una por estación del año y año para ese mismo agregado. Así ambas herramientas comparten la fuente única. Tiene dos paneles de 1400 × 900 píxeles, enlazados con botones de navegación (Tabla \@ref(tab:tableau)).
+
+::: compacta
+| Panel | Hojas | Interacción |
+|:----------|:----------------------------------------|:----------------------------|
+| **España** | Encabezado con pregunta y respuesta · 4 cifras clave (campos LOD `{FIXED}`) · *Franjas* (cuadrados coloreados por anomalía) · *Anomalía anual* (barras) · *Franjas por estación* (una fila por estación, de la que más se calienta a la que menos) · *Mapa de tendencias* (símbolos con escala divergente; Península y Melilla) · *Noches tropicales por observatorio* (diagrama de puntos ordenado por el aumento). Cada título lleva delante su subpregunta | Acciones de resaltado mapa ↔ diagrama; botón «Ver tu ciudad →» |
+| **Tu ciudad** | *Ficha del observatorio* (texto dinámico) · *Mapa para elegir* · *Anomalía*, *Noches tropicales* y *Días de calor del observatorio* (la elegida en color, el resto en gris) | Parámetro *Observatorio elegido* con control desplegable y acciones de parámetro desde el mapa y las tres series; botón «← Volver a España» |
+
+Table: (\#tab:tableau) Estructura del dashboard de Tableau.
+:::
+
+Las decisiones de diseño son las mismas que en R, lo que confirma el paralelismo del apartado \@ref(historia): la misma paleta divergente con el mismo centro y los mismos límites, el mismo morado para las noches, títulos que enuncian el mensaje y el mismo énfasis por contraste color/gris. Las técnicas propias de Tableau que se aplican, vistas en el seminario del Bloque 2, son:
+
+- **Expresiones LOD** para las cifras del encabezado (anomalía 1996–2025, tendencia, observatorios que se calientan).
+- **Campo calculado *Selección*.** Compara cada observatorio con el parámetro y separa la serie elegida de las de contexto.
+- **Acciones de parámetro.** Elegir un observatorio en el mapa o en una línea cambia toda la página.
+- **Botones de navegación** entre los dos paneles.
+
+El libro de trabajo se generó con un script de Python (`tableau/construir_tableau.py`, con la biblioteca *cwtwb*) que escribe el XML del archivo `.twb` y lo empaqueta con los datos en el `.twbx`. Así es reproducible igual que el resto del trabajo. La guía `tableau/GUIA_TABLEAU.md` explica cómo construir los mismos paneles a mano en Tableau Desktop, con todas las fórmulas de los campos calculados.
+
+Abrir el libro en Tableau Desktop 2026.2 obligó a una última vuelta, porque el XML no deja ver cómo se dibuja:
+
+- Tableau ignora los pesos de los contenedores en mosaico, así que se pasaron a tamaños fijos.
+- Guarda un único mapa de colores por campo, así que cada serie de *Tu ciudad* necesitó su propia copia de *Selección*.
+- Con Canarias, el encuadre del mapa dejaba la Península diminuta. El mapa de tendencias muestra Península y Melilla, y Canarias se consulta en *Tu ciudad*.
+
+Las Figuras \@ref(fig:captab1) y \@ref(fig:captab2) muestran el resultado final.
+
+```{r captab1, fig.cap = "Panel «España» del dashboard de Tableau: la misma historia y la misma paleta que en R."}
+knitr::include_graphics("figuras/capturas/tableau_1.png")
+```
+
+```{r captab2, fig.cap = "Panel «Tu ciudad» del dashboard de Tableau, con el parámetro «Observatorio elegido» (Valencia)."}
+knitr::include_graphics("figuras/capturas/tableau_2.png")
+```
+
+Hacer el mismo dashboard en las dos herramientas permite compararlas con conocimiento de causa (Tabla \@ref(tab:comparacion)).
+
+::: compacta
+| Criterio | R (plotly + ggplot2 + flexdashboard) | Tableau |
+|:-------------|:----------------------------------|:----------------------------------|
+| Curva de aprendizaje | Alta: hay que programar cada detalle | Baja para lo básico (arrastrar y soltar); alta para los detalles finos |
+| Control del diseño | Total: anotaciones, colores, JavaScript | Alto dentro de los tipos de gráfico de la herramienta |
+| Animación | Nativa en plotly (fotogramas, barra temporal) | Limitada (*Pages shelf*), poco adecuada para publicar |
+| Reproducibilidad | Completa: un script regenera todo con datos nuevos | Requiere generar el XML (como aquí) o repetir los pasos a mano |
+| Distribución | Un HTML que se abre en cualquier navegador | Requiere Tableau Desktop, Reader o Public |
+| Exploración por usuarios no técnicos | Correcta si se diseña (selectores, tooltips) | Excelente: filtros y acciones nativos |
+
+Table: (\#tab:comparacion) Comparación de las dos herramientas a partir de esta experiencia.
+:::
+
+# El vídeo {#video}
+
+El vídeo sigue las pautas de la Tarea 1 de la Práctica 2 del Bloque 1:
+
+- grabación de pantalla (*screencast*) del dashboard, sin postproducción ni música de fondo;
+- de 3 minutos como máximo;
+- narrado por un miembro del grupo;
+- inspirado en las presentaciones de Hans Rosling: la voz acompaña al dato en movimiento.
+
+Hace hincapié en la ideación y en la historia, como pide el enunciado. El guion completo, con el texto de la narración y lo que se ve en cada momento, está en `video/guion_video.md`. La Tabla \@ref(tab:storyboard) resume el storyboard.
+
+::: compacta
+| Tiempo | Qué se ve | Qué se cuenta |
+|:-------|:-----------------------------|:-----------------------------------------|
+| 0:00–0:20 | *Tu ciudad* con Valencia; la ficha con el récord | *In media res*: «10 de agosto de 2023. Valencia, 44,5 °C…». La pregunta del trabajo. |
+| 0:20–0:45 | *El tablero*: las franjas, despacio de izquierda a derecha | Quién, qué, dónde y cuándo: 39 observatorios de AEMET, 65 años, datos de la NOAA. Acto I: el clima «normal». |
+| 0:45–1:45 | Gráficos 1 → 4, con el ratón sobre los puntos clave | Acto II: ¿cuánto?, ¿dónde? (Tarifa), ¿cuándo? (el verano) y ¿cómo se nota? (las noches). |
+| 1:45–2:20 | *En movimiento*: ▶ en las burbujas y en el mapa | Clímax al estilo Rosling: todas las burbujas viajan hacia el calor; la ola roja; 2022–2025. |
+| 2:20–2:50 | Vuelta a *Tu ciudad*; cambio a otra ciudad | Acto III: «¿y en tu ciudad?». Recogida de la siembra (Valencia). Predicción con cautela: qué pasaría si el ritmo siguiera igual. |
+| 2:50–3:00 | Vuelta a *El tablero*: las franjas | Cierre: la respuesta en una frase y la invitación a explorar. |
+
+Table: (\#tab:storyboard) Storyboard del vídeo (≤ 3 minutos).
+:::
+
+<p class="nota">Enlace al vídeo: <span class="pendiente">[añadir el enlace o el nombre del archivo entregado]</span>.</p>
+
+# Veracidad y limitaciones {#veracidad .salto}
+
+Una visualización persuasiva tiene la obligación de ser honesta. Estas son las limitaciones conocidas y cómo se han tratado.
+
+- **Red con peso urbano.** La mayoría de los observatorios principales están en ciudades o aeropuertos, y parte del calentamiento nocturno puede deberse a la isla de calor. Tratamiento: se comprobó con las estaciones rurales (Figura \@ref(fig:isla)) y se explica en el dashboard.
+- **Series sin homogeneizar.** Los cambios de emplazamiento o de instrumental pueden introducir saltos. Tratamiento: tendencias robustas (Sen) y contraste con la estimación homogeneizada de AEMET (apartado \@ref(comprobacion)). La cifra de titular es la diferencia entre dos medias de 30 años, más conservadora que la extrapolación lineal.
+- **Cobertura incompleta.** Faltan Asturias e Illes Balears, y la Península está representada por `r n_pen` puntos. Tratamiento: se dice explícitamente y se habla de «la red de observatorios», no de cada rincón de España.
+- **Tendencia no es predicción.** La pendiente describe el pasado. La frase sobre 2050 del vídeo y de la Tabla \@ref(tab:cast) se presenta como «si el ritmo siguiera igual», no como pronóstico. Para el futuro hay que recurrir a los escenarios de los modelos climáticos.
+- **Correlación no es causalidad.** El trabajo muestra *que* España se calienta, no *por qué*. No se atribuyen causas en ningún gráfico.
+- **Decisiones con consecuencias.** Conservar los valores con bandera O sube algunos récords. Se documenta y se justifica con la confirmación de AEMET. El cuaderno de decisiones del filtrado está publicado junto a los datos.
+
+# Conclusiones {#conclusiones}
+
+**Sobre la pregunta.** España se está calentando, y los datos lo dicen con claridad:
+
+- la España peninsular está `r signo(k_anom)` °C más cálida que en 1961–1990;
+- el calentamiento es significativo en `r n_sig` de los `r n_est` observatorios;
+- más en verano que en invierno;
+- de un modo que se nota sobre todo de noche: las noches tropicales casi se han duplicado.
+
+**Sobre el proceso.** Las siete fases de Fry no son una receta lineal. Las decisiones más importantes del trabajo salieron de volver atrás:
+
+- conservar los extremos marcados como «atípicos»;
+- corregir las coordenadas;
+- comprobar la isla de calor.
+
+Sin esas iteraciones, el dashboard habría sido igual de bonito y bastante menos verdadero.
+
+**Sobre la comunicación.** Lo que convierte los datos en una historia que se recuerda son tres elementos:
+
+- **la pregunta**, que decide qué se muestra;
+- **la audiencia**, que decide cómo se muestra;
+- **la estructura narrativa**, que decide en qué orden se muestra.
+
+Las franjas captan la atención en un segundo, las cifras la fijan, los gráficos la justifican y *Tu ciudad* la hace personal.
+
+**Sobre las herramientas.** R da control y reproducibilidad totales; Tableau, rapidez y una exploración más natural para usuarios no técnicos. Hacer el mismo dashboard en las dos obliga a separar las decisiones de diseño, que son las mismas, de las limitaciones de cada herramienta.
+
+# Organización del grupo {#grupo}
+
+Siguiendo la advertencia de la UD2 contra la «línea de ensamblaje», el trabajo no se repartió por fases estancas. Cada miembro coordinó un bloque, y todos revisaron el proceso completo y las decisiones de las demás fases. La coordinación se hizo con un repositorio compartido, que contiene el código, los datos procesados y el cuaderno de decisiones, y con reuniones de seguimiento. Las decisiones que afectaban a más de una fase, como conservar los valores con bandera O, se tomaron en grupo y quedaron anotadas en el cuaderno de decisiones.
+
+Las cuatro iteraciones de la Tabla \@ref(tab:iteraciones) son la mejor prueba de que el grupo trabajó integrado. En todas, el problema lo vio un miembro en su fase y lo resolvió otro en una fase anterior (Tabla \@ref(tab:grupo)).
+
+::: compacta
+| Miembro | Coordinación principal | Participación en el resto |
+|:-----------------|:-----------------------------------|:-----------------------------------|
+| Mario Álvarez Martínez | Dashboard en R (representación, refinado e interacción) y montaje de la memoria | Vio los observatorios «en el mar» en el primer mapa (iteración *c*) y planteó la duda de la isla de calor (iteración *b*); revisó todas las cifras del texto |
+| David Cámara Gil | Adquisición, formateado y filtrado (scripts 01 y 02) | Escribió la regla que corrige las longitudes (iteración *c*) y la nueva regla de la bandera O (iteración *a*); preparó la tabla para Tableau (script 04, iteración *d*) |
+| Jaume Martinez Vitoria | Minado, comprobaciones de veracidad y figuras de la memoria (scripts 03 y 05) | Encontró el récord de Valencia eliminado por el filtro (iteración *a*); hizo la comparación con AEMET y los indicadores de la ficha *Tu ciudad* |
+| Daniel Vila | Dashboard en Tableau, guion y narración del vídeo | Dirigió la ideación (CAST y boceto) y la prueba de lectura a cinco segundos; pidió la tabla única para Tableau (iteración *d*) |
+
+Table: (\#tab:grupo) Reparto de la coordinación. Todos los miembros revisaron todas las fases.
+:::
+
+# Referencias {.unnumbered .salto}
+
+::: referencias
+Ackoff, R. L. (1989). From data to wisdom. *Journal of Applied Systems Analysis*, 16, 3–9.
+
+AEMET (2023). *Resumen mensual climatológico. Agosto de 2023*. Agencia Estatal de Meteorología. https://repositorio.aemet.es/bitstream/20.500.11765/15180/1/res_mens_clim_2023_08.pdf
+
+AEMET y MITECO (2026). *Informe sobre el estado del clima de España 2025*. Nota de prensa y resumen: https://www.aemet.es/es/noticias/2026/06/IAC_2025
+
+Arnheim, R. (1974). *Art and Visual Perception: A Psychology of the Creative Eye* (nueva versión). University of California Press.
+
+Brown, T. (2008). Design thinking. *Harvard Business Review*, 86(6), 84–92.
+
+Carot Sierra, J. M. (2026). *Bloque 2: Estadística y visualización. Análisis numérico y análisis visual* [apuntes y seminario de Tableau]. Visualización (14022), Grado en Ciencia de Datos, Universitat Politècnica de València.
+
+Cleveland, W. S. y McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. *Journal of the American Statistical Association*, 79(387), 531–554.
+
+Duarte, N. (2010). *Resonate: Present Visual Stories that Transform Audiences*. Wiley.
+
+Durre, I., Menne, M. J., Gleason, B. E., Houston, T. G. y Vose, R. S. (2010). Comprehensive automated quality assurance of daily surface observations. *Journal of Applied Meteorology and Climatology*, 49(8), 1615–1633.
+
+Few, S. (2006). *Information Dashboard Design*. O'Reilly.
+
+Freytag, G. (1863). *Die Technik des Dramas*. Hirzel.
+
+Fry, B. (2007). *Visualizing Data: Exploring and Explaining Data with the Processing Environment*. O'Reilly.
+
+Harrower, M. y Brewer, C. A. (2003). ColorBrewer.org: An online tool for selecting colour schemes for maps. *The Cartographic Journal*, 40(1), 27–37.
+
+Hawkins, E. (2018). *Warming stripes*. Climate Lab Book. https://www.climate-lab-book.ac.uk/2018/warming-stripes/
+
+Heller, E. (2004). *Psicología del color*. Gustavo Gili.
+
+Kahneman, D. (2011). *Thinking, Fast and Slow*. Farrar, Straus and Giroux.
+
+Kendall, M. G. (1975). *Rank Correlation Methods* (4.ª ed.). Charles Griffin.
+
+Knaflic, C. N. (2015). *Storytelling with Data*. Wiley.
+
+Mann, H. B. (1945). Nonparametric tests against trend. *Econometrica*, 13(3), 245–259.
+
+Mañas Carbonell, M. (2026). *Bloque 1: Diseño de información y data storytelling* [apuntes y prácticas]. Visualización (14022), Grado en Ciencia de Datos, Universitat Politècnica de València.
+
+Menne, M. J., Durre, I., Vose, R. S., Gleason, B. E. y Houston, T. G. (2012). An overview of the Global Historical Climatology Network-Daily database. *Journal of Atmospheric and Oceanic Technology*, 29(7), 897–910. Datos: https://doi.org/10.7289/V5D21VHZ
+
+Monserrat Aranda, C. (2026). *Bloque 3: Visualización de datos* (UD1–UD4: buenos gráficos, las 7 fases de la visualización, casos de estudio, tipos y modos de visualización). Visualización (14022), Grado en Ciencia de Datos, Universitat Politècnica de València.
+
+Norman, D. A. (2004). *Emotional Design: Why We Love (or Hate) Everyday Things*. Basic Books.
+
+Oke, T. R. (1982). The energetic basis of the urban heat island. *Quarterly Journal of the Royal Meteorological Society*, 108(455), 1–24.
+
+Robertson, G., Fernandez, R., Fisher, D., Lee, B. y Stasko, J. (2008). Effectiveness of animation in trend visualization. *IEEE Transactions on Visualization and Computer Graphics*, 14(6), 1325–1332.
+
+Rosling, H. (2006). *The best stats you've ever seen* [conferencia]. TED.
+
+Segel, E. y Heer, J. (2010). Narrative visualization: Telling stories with data. *IEEE Transactions on Visualization and Computer Graphics*, 16(6), 1139–1148.
+
+Sen, P. K. (1968). Estimates of the regression coefficient based on Kendall's tau. *Journal of the American Statistical Association*, 63(324), 1379–1389.
+
+Shneiderman, B. (1996). The eyes have it: A task by data type taxonomy for information visualizations. *Proceedings of the IEEE Symposium on Visual Languages*, 336–343.
+
+Sievert, C. (2020). *Interactive Web-Based Data Visualization with R, plotly, and shiny*. CRC Press.
+
+Sykes, M., Malik, A. N. y West, M. D. (2013). *Stories that Move Mountains: Storytelling and Visual Design for Persuasive Presentations*. Wiley.
+
+Tufte, E. R. (2001). *The Visual Display of Quantitative Information* (2.ª ed.). Graphics Press.
+
+Vonnegut, K. (2005). *A Man Without a Country*. Seven Stories Press.
+
+Wickham, H. (2016). *ggplot2: Elegant Graphics for Data Analysis* (2.ª ed.). Springer.
+
+Witt, J. K. (2019). Graph construction: An empirical investigation on setting the range of the y-axis. *Meta-Psychology*, 3.
+
+Wong, W. (1993). *Principles of Form and Design*. Wiley.
+
+Zelazny, G. (2001). *Say It with Charts: The Executive's Guide to Visual Communication* (4.ª ed.). McGraw-Hill.
+
+Zhang, X., Alexander, L., Hegerl, G. C., Jones, P., Klein Tank, A., Peterson, T. C., Trewin, B. y Zwiers, F. W. (2011). Indices for monitoring changes in extremes based on daily temperature and precipitation data. *WIREs Climate Change*, 2(6), 851–870.
+
+**Software:** R Core Team (2025), *R: A Language and Environment for Statistical Computing*; paquetes data.table, sf, rnaturalearth, trend, ggplot2, ggrepel, ggtext, patchwork, plotly, crosstalk, DT, flexdashboard, rmarkdown y pagedown. Mapas: Natural Earth (1:10m). Tableau Desktop 2026.2 y *cwtwb* (https://github.com/aidatacooper/cwtwb).
+:::
+
+# Anexo A · Reproducibilidad {#anexo-a .unnumbered .salto}
+
+Todo el trabajo se regenera desde cero con estas órdenes, ejecutadas en la carpeta del proyecto (`TA_Clima_Espana`). Hacen falta R 4.5 con los paquetes citados y, para Tableau, Python 3 con *cwtwb*.
+
+```
+Rscript R/01_adquisicion.R             # 1 · descarga GHCN-D (≈ 5 min)
+Rscript R/02_formateado_filtrado.R     # 2-3 · formateado, filtrado y cuaderno de decisiones
+Rscript R/03_minado.R                  # 4 · indicadores, anomalías y tendencias
+Rscript R/04_datos_tableau.R           # tabla para Tableau
+Rscript R/05_figuras_memoria.R         # figuras estáticas de la memoria
+Rscript -e "rmarkdown::render('dashboard_R/dashboard_clima.Rmd')"
+python tableau/construir_tableau.py    # genera clima_espana.twb y .twbx
+Rscript -e "rmarkdown::render('memoria/memoria.Rmd')"
+Rscript -e "pagedown::chrome_print('memoria/memoria.html', 'memoria/memoria.pdf')"
+```
+
+```
+TA_Clima_Espana/
+├── R/                 scripts 00–05 (una fase por script)
+├── datos/raw/         ficheros originales de GHCN-D (no se modifican)
+├── datos/procesados/  tablas limpias, indicadores, tendencias y cuaderno de decisiones
+├── dashboard_R/       dashboard_clima.Rmd → dashboard_clima.html
+├── tableau/           construir_tableau.py, GUIA_TABLEAU.md, clima_espana.twbx
+├── video/             guion_video.md y vídeo final
+└── memoria/           memoria.Rmd → memoria.pdf, figuras/
+```
+
+# Anexo B · Conceptos de la asignatura aplicados {#anexo-b .unnumbered}
+
+El enunciado valora que se incluyan y justifiquen conceptos de los tres bloques. La tabla resume dónde se aplica cada uno.
+
+::: compacta
+| Bloque | Concepto | Dónde se aplica |
+|:--|:----------------------------|:----------------------------------------------|
+| B1 | Design Thinking (empatizar, definir, idear, prototipar, testear) | Ideación (apartado 1.4); boceto (Figura \@ref(fig:boceto)) |
+| B1 | *Visual story map* CAST y 5W+H | Tabla \@ref(tab:cast); vídeo |
+| B1 | Tema, trama e historia; tres actos; Freytag; Vonnegut | Apartado \@ref(historia); Tabla \@ref(tab:actos) |
+| B1 | Estructuras narrativas: *in media res* | Inicio del vídeo |
+| B1 | Figuras retóricas: elipsis, antítesis, paralelismo, metáfora, sinécdoque, gradación; hipérbole evitada | Apartado \@ref(historia) |
+| B1 | *Planting & payoff*; rol de mentor; DataPOV | Apartados 1.3 y \@ref(historia) |
+| B1 | Niveles visceral, conductual y reflexivo (Norman) | Audiencia; franjas; *Tu ciudad* |
+| B1 | Elementos de Wong; peso visual (Arnheim); leyes de la Gestalt; dirección de lectura | Apartado \@ref(representacion) |
+| B1 | Color: Munsell, Chevreul, Heller; cálidos y fríos; daltonismo | Apartado \@ref(representacion) |
+| B1 | Tipografía: clasificación Vox, palo seco en pantalla | Apartado \@ref(representacion) |
+| B1 | Zelazny: mensaje → comparación → gráfico | Tabla \@ref(tab:zelazny) |
+| B1 | Titulares con verbo, anotaciones y *callouts*, énfasis | Tabla \@ref(tab:refinado) |
+| B1 | Correlación no implica causalidad | Apartados \@ref(comprobacion) y \@ref(veracidad) |
+| B2 | Jerarquía DIKW (datos → información → conocimiento) | Introducción; adquisición; minado |
+| B2 | Ranking de canales de Cleveland y McGill | Apartado \@ref(representacion) |
+| B2 | Escala divergente solo con centro significativo; escalas no restringidas | Color; Tabla \@ref(tab:refinado) |
+| B2 | Errores a evitar: línea base, 3D, áreas, rango del eje (Witt) | Tabla \@ref(tab:refinado) |
+| B2 | Agrupar, resaltar, anotar; etiquetas directas | Refinado; énfasis color/gris |
+| B2 | Forma según el objetivo; mapa de calor para muchos datos; *slopegraph*; coropletas con precaución | Tabla \@ref(tab:zelazny) |
+| B2 | Modelos estadísticos en los gráficos; Sistema 1 y Sistema 2 (Kahneman) | Minado (Figura \@ref(fig:anomalia)) |
+| B2 | Seminario de Tableau: hoja → dashboard, LOD, acciones, leyes de Hick y Fitts | Apartados \@ref(interaccion) y \@ref(dashboard-tableau) |
+| B3 | La pregunta específica | Apartado 1.2 |
+| B3 | Las siete fases de Fry y sus iteraciones | Apartados 1.5 a \@ref(interaccion); Figura \@ref(fig:fases) |
+| B3 | Principios: requisitos únicos, simplifica, conoce a la audiencia | Introducción; filtrado; audiencia |
+| B3 | Errores de la UD4: escalas engañosas, 3D, áreas, demasiada información | Refinado |
+| B3 | Mantra de Shneiderman | Tabla \@ref(tab:shneiderman) |
+| B3 | ggplot2 y plotly (UD4 y prácticas) | Dashboard en R; figuras de la memoria |
+
+Table: (\#tab:conceptos) Mapa de los conceptos de la asignatura aplicados en el trabajo.
+:::

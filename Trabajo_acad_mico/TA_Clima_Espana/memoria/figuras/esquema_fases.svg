@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 246" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="pf" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5f5f5f"/>
+    </marker>
+    <marker id="pr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b2182b"/>
+    </marker>
+  </defs>
+
+  <!-- Fases (Fry, 2007) -->
+  <g font-size="11.5" text-anchor="middle">
+    <rect x="4"   y="8" width="84" height="46" rx="6" fill="#eef2f7" stroke="#8aa0b8"/>
+    <rect x="100" y="8" width="84" height="46" rx="6" fill="#eef2f7" stroke="#8aa0b8"/>
+    <rect x="196" y="8" width="84" height="46" rx="6" fill="#eef2f7" stroke="#8aa0b8"/>
+    <rect x="292" y="8" width="84" height="46" rx="6" fill="#f2eef7" stroke="#9e9ac8"/>
+    <rect x="388" y="8" width="84" height="46" rx="6" fill="#fbefee" stroke="#d6604d"/>
+    <rect x="484" y="8" width="84" height="46" rx="6" fill="#fbefee" stroke="#d6604d"/>
+    <rect x="580" y="8" width="94" height="46" rx="6" fill="#fff3e8" stroke="#f0a04b"/>
+    <g fill="#191919">
+      <text x="46"  y="27" font-weight="700" fill="#b2182b">1</text><text x="46"  y="43">Adquirir</text>
+      <text x="142" y="27" font-weight="700" fill="#b2182b">2</text><text x="142" y="43">Formatear</text>
+      <text x="238" y="27" font-weight="700" fill="#b2182b">3</text><text x="238" y="43">Filtrar</text>
+      <text x="334" y="27" font-weight="700" fill="#b2182b">4</text><text x="334" y="43">Minar</text>
+      <text x="430" y="27" font-weight="700" fill="#b2182b">5</text><text x="430" y="43">Representar</text>
+      <text x="526" y="27" font-weight="700" fill="#b2182b">6</text><text x="526" y="43">Refinar</text>
+      <text x="627" y="27" font-weight="700" fill="#b2182b">7</text><text x="627" y="43">Interactuar</text>
+    </g>
+  </g>
+  <g stroke="#5f5f5f" stroke-width="1.3" marker-end="url(#pf)">
+    <line x1="89"  y1="31" x2="98"  y2="31"/>
+    <line x1="185" y1="31" x2="194" y2="31"/>
+    <line x1="281" y1="31" x2="290" y2="31"/>
+    <line x1="377" y1="31" x2="386" y2="31"/>
+    <line x1="473" y1="31" x2="482" y2="31"/>
+    <line x1="569" y1="31" x2="578" y2="31"/>
+  </g>
+
+  <!-- Disciplinas -->
+  <g font-size="9.5" fill="#5f5f5f" text-anchor="middle">
+    <line x1="6" y1="66" x2="278" y2="66" stroke="#8aa0b8" stroke-width="2"/>
+    <text x="142" y="80">Informática (scripts 01 y 02)</text>
+    <line x1="294" y1="66" x2="374" y2="66" stroke="#9e9ac8" stroke-width="2"/>
+    <text x="334" y="80">Estadística (03)</text>
+    <line x1="390" y1="66" x2="566" y2="66" stroke="#d6604d" stroke-width="2"/>
+    <text x="478" y="80">Diseño gráfico (00, 05, dashboards)</text>
+    <line x1="582" y1="66" x2="672" y2="66" stroke="#f0a04b" stroke-width="2"/>
+    <text x="627" y="80">Interacción (IPO)</text>
+  </g>
+
+  <!-- Iteraciones reales (de una fase posterior a otra anterior) -->
+  <g fill="none" stroke="#b2182b" stroke-width="1.4" marker-end="url(#pr)">
+    <path d="M334,92 C334,126 238,126 238,95"/>
+    <path d="M526,92 C526,126 342,126 342,95"/>
+    <path d="M430,92 C430,180 134,180 134,95"/>
+    <path d="M627,92 C627,236 150,236 150,95"/>
+  </g>
+  <g font-size="9.5" fill="#191919" text-anchor="middle">
+    <text x="286" y="133">a · bandera «O»</text>
+    <text x="482" y="133">b · ¿isla de calor?</text>
+    <text x="350" y="176">c · cuatro estaciones en el mar</text>
+    <text x="390" y="218">d · una tabla propia para Tableau</text>
+  </g>
+</svg>

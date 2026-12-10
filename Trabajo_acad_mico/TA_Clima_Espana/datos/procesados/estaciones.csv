@@ -1,0 +1,57 @@
+id,nombre_ghcn,nombre,provincia,comunidad,zona,entorno,dist_costa_km,ambito,capital,lat,lon,altitud,anios_validos,anios_ref,anios_recien,lon_corregida,incluida,motivo_exclusion
+SPE00119711,A CORUNA,A Coruña,A Coruña,Galicia,Norte atlántico,Costa,1.4,Península,TRUE,43.3669,-8.4192,58,65,30,10,FALSE,TRUE,""
+SPE00101043,ALICANTE,Alicante,Alicante,C. Valenciana,Mediterráneo,Costa,3.1,Península,TRUE,38.3725,-0.4942,81,65,30,10,TRUE,TRUE,""
+SP000004452,BADAJOZ/TALAVERA LA REAL,Badajoz,Badajoz,Extremadura,Sur,Interior,163.4,Península,TRUE,38.8831,-6.8292,185,53,21,10,FALSE,TRUE,""
+SP000008181,BARCELONA/AEROPUERTO,Barcelona,Barcelona,Cataluña,Mediterráneo,Costa,1.4,Península,TRUE,41.2928,2.0697,4,55,20,10,FALSE,TRUE,""
+SPE00120611,BILBAO AEROPUERTO,Bilbao,Bizkaia,País Vasco,Norte atlántico,Costa,8.7,Península,TRUE,43.2981,-2.9056,42,63,30,10,FALSE,TRUE,""
+SPE00119909,BURGOS-VILLAFRIA,Burgos,Burgos,Castilla y León,Meseta norte,Interior,118.2,Península,TRUE,42.3558,-3.6325,890,65,30,10,FALSE,TRUE,""
+SPE00120062,CUENCA,Cuenca,Cuenca,Castilla-La Mancha,Centro,Interior,167,Península,TRUE,40.0667,-2.1381,945,63,28,10,FALSE,TRUE,""
+SPE00119936,CADIZ,Cádiz,Cádiz,Andalucía,Sur,Costa,0.4,Península,TRUE,36.5008,-6.2567,1,54,25,10,FALSE,TRUE,""
+SP000008410,CORDOBA AEROPUERTO,Córdoba,Córdoba,Andalucía,Sur,Interior,130.3,Península,TRUE,37.8442,-4.8458,90,50,18,10,FALSE,TRUE,""
+SPE00120629,DAROCA,Daroca,Zaragoza,Aragón,Valle del Ebro,Interior,172.2,Península,FALSE,41.1144,-1.4106,779,65,30,10,FALSE,TRUE,""
+SPE00120197,FUERTEVENTURA/AEROPUERTO,Fuerteventura,Las Palmas,Canarias,Canarias,Costa,0.5,Canarias,FALSE,28.4444,-13.8631,25,56,22,10,FALSE,TRUE,""
+SPE00120161,HUESCA,Huesca,Huesca,Aragón,Valle del Ebro,Interior,128.3,Península,TRUE,42.0831,0.3264,541,62,29,10,FALSE,TRUE,""
+SPE00120449,LA PALMA/AEROPUERTO,La Palma,Santa Cruz de Tenerife,Canarias,Canarias,Costa,0.5,Canarias,FALSE,28.6331,-17.755,33,52,20,8,FALSE,TRUE,""
+SP000060040,LANZAROTE/AEROPUERTO,Lanzarote,Las Palmas,Canarias,Canarias,Costa,0.8,Canarias,FALSE,28.9517,-13.6003,14,52,17,10,FALSE,TRUE,""
+SPE00120224,LEON VIRGEN DEL CAMINO,León,León,Castilla y León,Meseta norte,Interior,103.7,Península,TRUE,42.5889,-5.6492,916,65,30,10,FALSE,TRUE,""
+SPE00120188,LOGRONO-AGONCILLO,Logroño,La Rioja,La Rioja,Valle del Ebro,Interior,94.3,Península,TRUE,42.4519,-2.3308,353,65,30,10,FALSE,TRUE,""
+SP000003195,MADRID - RETIRO,Madrid (Retiro),Madrid,C. de Madrid,Centro,Interior,303.3,Península,TRUE,40.4117,-3.6781,667,64,30,9,FALSE,TRUE,""
+SP000060338,MELILLA,Melilla,Melilla,Melilla,Mediterráneo,Costa,3.2,Melilla,TRUE,35.2778,-2.9553,47,55,20,10,FALSE,TRUE,""
+SPE00120125,MOLINA DE ARAGON,Molina de Aragón,Guadalajara,Castilla-La Mancha,Centro,Interior,188.2,Península,FALSE,40.8442,-1.8853,1056,63,30,10,FALSE,TRUE,""
+SPE00120332,MURCIA/ALCANTARILLA,Murcia,Murcia,Región de Murcia,Mediterráneo,Interior,40.4,Península,TRUE,37.9578,-1.2294,85,65,30,10,FALSE,TRUE,""
+SP000006155,MALAGA AEROPUERTO,Málaga,Málaga,Andalucía,Mediterráneo,Costa,1.7,Península,TRUE,36.6667,-4.4881,7,65,30,10,FALSE,TRUE,""
+SPE00120350,PAMPLONA (OBSERVATORIO),Pamplona,Navarra,Navarra,Valle del Ebro,Interior,60.5,Península,TRUE,42.8175,-1.6364,442,52,21,8,FALSE,TRUE,""
+SPE00120233,PONFERRADA,Ponferrada,León,Castilla y León,Meseta norte,Interior,107.9,Península,FALSE,42.5639,-6.6,534,65,30,10,FALSE,TRUE,""
+SPE00120530,REUS/AEROPUERTO,Reus (Tarragona),Tarragona,Cataluña,Mediterráneo,Costa,6,Península,FALSE,41.1494,1.1789,71,62,29,9,FALSE,TRUE,""
+SPE00120341,MURCIA/SAN JAVIER,San Javier (Murcia),Murcia,Región de Murcia,Mediterráneo,Costa,0,Península,FALSE,37.7889,-0.8031,4,64,29,10,TRUE,TRUE,""
+SP000008027,SAN SEBASTIAN - IGUELDO,San Sebastián,Gipuzkoa,País Vasco,Norte atlántico,Costa,0.9,Península,TRUE,43.3075,-2.0392,251,55,21,10,FALSE,TRUE,""
+SPE00120458,STA. CRUZ DE TENERIFE,Santa Cruz de Tenerife,Santa Cruz de Tenerife,Canarias,Canarias,Costa,0.7,Canarias,TRUE,28.4631,-16.2553,35,65,30,10,FALSE,TRUE,""
+SPE00119990,SANTANDER/PARAYAS,Santander,Cantabria,Cantabria,Norte atlántico,Costa,0,Península,TRUE,43.4292,-3.8314,5,59,27,7,FALSE,TRUE,""
+SPE00119729,SANTIAGO DE COMPOSTELA/LABACOL,Santiago de Compostela,A Coruña,Galicia,Norte atlántico,Interior,34.4,Península,TRUE,42.8878,-8.4106,370,65,30,10,FALSE,TRUE,""
+SPE00120512,SEVILLA/SAN PABLO,Sevilla,Sevilla,Andalucía,Sur,Interior,60.7,Península,TRUE,37.4167,-5.8792,34,65,30,10,FALSE,TRUE,""
+SPE00120521,SORIA,Soria,Soria,Castilla y León,Meseta norte,Interior,170.5,Península,TRUE,41.775,-2.4831,1082,64,30,10,FALSE,TRUE,""
+SPE00119963,TARIFA,Tarifa,Cádiz,Andalucía,Sur,Costa,0.6,Península,FALSE,36.0153,-5.5975,32,51,27,9,FALSE,TRUE,""
+SPE00120467,TENERIFE/LOS RODEOS,Tenerife Norte (Los Rodeos),Santa Cruz de Tenerife,Canarias,Canarias,Costa,7.1,Canarias,FALSE,28.4775,-16.3292,632,65,30,10,FALSE,TRUE,""
+SP000009981,TORTOSA - OBSERVATORIO DEL EBR,Tortosa (Obs. del Ebro),Tarragona,Cataluña,Mediterráneo,Costa,17.6,Península,FALSE,40.8206,0.4914,44,64,29,10,FALSE,TRUE,""
+SP000008416,VALENCIA,Valencia,Valencia,C. Valenciana,Mediterráneo,Costa,3.1,Península,TRUE,39.4806,-0.3664,11,63,28,10,TRUE,TRUE,""
+SPE00120602,VALLADOLID (VILLANUBLA),Valladolid,Valladolid,Castilla y León,Meseta norte,Interior,189.4,Península,TRUE,41.7,-4.85,846,65,30,10,FALSE,TRUE,""
+SPE00120413,VIGO PEINADOR,Vigo,Pontevedra,Galicia,Norte atlántico,Costa,5.7,Península,FALSE,42.2392,-8.6239,261,64,29,10,FALSE,TRUE,""
+SPE00120620,ZAMORA,Zamora,Zamora,Castilla y León,Meseta norte,Interior,222.6,Península,TRUE,41.5167,-5.7333,656,65,30,10,FALSE,TRUE,""
+SP000009434,ZARAGOZA AEROPUERTO,Zaragoza,Zaragoza,Aragón,Valle del Ebro,Interior,172.3,Península,TRUE,41.6617,-1.0081,247,54,23,10,FALSE,TRUE,""
+SP000007038,TORREVIEJA,,Alicante,C. Valenciana,,Costa,1.7,Península,FALSE,37.9769,-0.7106,1,46,27,0,TRUE,FALSE,Serie incompleta (no cumple los criterios de completitud)
+SPE00119945,JEREZ DE LA FRONTERA,,Cádiz,Andalucía,,Interior,22.5,Península,FALSE,36.7506,-6.0556,27,63,28,10,FALSE,FALSE,Jerez de la Frontera: se conserva Cádiz (capital de provincia)
+SPE00119981,SANTANDER CMT,,Cantabria,Cantabria,,Costa,0.2,Península,FALSE,43.4917,-3.7994,52,28,0,9,FALSE,FALSE,Santander CMT: se conserva Santander/Parayas
+SPE00120152,HUELVA,,Huelva,Andalucía,,Costa,2.8,Península,FALSE,37.2594,-6.9492,17,24,23,1,FALSE,FALSE,Serie incompleta (no cumple los criterios de completitud)
+SPE00120215,LAS PALMAS DE GRAN CANARIA/GAN,,Las Palmas,Canarias,,Costa,0.7,Península,FALSE,27.9225,-15.3892,24,0,0,0,FALSE,FALSE,Serie incompleta (no cumple los criterios de completitud)
+SPE00120278,MADRID/BARAJAS,,Madrid,C. de Madrid,,Interior,295.4,Península,FALSE,40.4667,-3.5556,609,65,30,10,FALSE,FALSE,"Madrid/Barajas: se conserva Madrid-Retiro (centro urbano, serie más larga)"
+SPE00120287,MADRID/CUATROVIENTOS,,Madrid,C. de Madrid,,Interior,311.2,Península,FALSE,40.3778,-3.7892,687,65,30,10,FALSE,FALSE,Madrid/Cuatro Vientos: duplicado de Madrid
+SPE00120296,MADRID/GETAFE,,Madrid,C. de Madrid,,Interior,303.3,Península,FALSE,40.3,-3.7225,617,65,30,10,FALSE,FALSE,Madrid/Getafe: duplicado de Madrid
+SPE00120305,MADRID/TORREJON,,Madrid,C. de Madrid,,Interior,287.7,Península,FALSE,40.4831,-3.4503,611,63,29,10,FALSE,FALSE,Madrid/Torrejón: duplicado de Madrid
+SPE00120503,MORON DE LA FRONTERA,,Sevilla,Andalucía,,Interior,57.3,Península,FALSE,37.1581,-5.6156,87,63,28,10,FALSE,FALSE,Morón de la Frontera: se conserva Sevilla (capital de provincia)
+SPW00013024,MORON DE LA FRONTERA,,Sevilla,Andalucía,,Interior,59.8,Península,FALSE,37.1833,-5.6,91.1,7,7,0,FALSE,FALSE,Morón (base aérea): duplicado de Morón
+SPW00013025,ROTA NAS,,Cádiz,Andalucía,,Costa,3.3,Península,FALSE,36.65,-6.35,27.1,40,30,1,FALSE,FALSE,Rota (base naval): duplicado de Cádiz/Jerez
+SPW00014010,ZARAGOZA,,Zaragoza,Aragón,,Interior,174.4,Península,FALSE,41.6667,-1.0333,263,3,3,0,FALSE,FALSE,Zaragoza (base aérea): duplicado de Zaragoza aeropuerto
+SP000008280,ALBACETE LOS LLANOS,Albacete,Albacete,Castilla-La Mancha,Centro,Interior,136.1,Península,TRUE,38.9519,-1.8631,704,48,15,10,FALSE,FALSE,Serie incompleta (no cumple los criterios de completitud)
+SP000060010,IZANA,Izaña (Tenerife),Santa Cruz de Tenerife,Canarias,Canarias,Costa,12.1,Canarias,FALSE,28.3089,-16.4992,2371,39,12,10,FALSE,FALSE,Serie incompleta (no cumple los criterios de completitud)
+SP000008215,NAVACERRADA,Navacerrada (puerto),Madrid,C. de Madrid,Centro,Interior,290.7,Península,FALSE,40.7806,-4.0103,1894,40,11,10,FALSE,FALSE,Serie incompleta (no cumple los criterios de completitud)
+SP000008202,SALAMANCA AEROPUERTO,Salamanca,Salamanca,Castilla y León,Meseta norte,Interior,260.5,Península,TRUE,40.9592,-5.4981,790,47,16,10,FALSE,FALSE,Serie incompleta (no cumple los criterios de completitud)

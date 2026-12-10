@@ -1,0 +1,3 @@
+Fecha de descarga: 2026-12-09 11:47 CET
+Fuente: https://www.ncei.noaa.gov/pub/data/ghcn/daily
+Estaciones descargadas: 56
