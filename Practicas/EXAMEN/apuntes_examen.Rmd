@@ -1,0 +1,1274 @@
+---
+title: "Apuntes para el examen de prácticas de Visualización"
+author: "ggplot2 y plotly en R · Bloque 3 · Mario Álvarez Martínez"
+date: "Curso 2026-27"
+output:
+  html_document:
+    css: estilo.css
+    highlight: tango
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, comment = "#>",
+                      fig.width = 6, fig.height = 3.2, dpi = 110,
+                      out.width = "68%", fig.align = "center")
+knitr::opts_knit$set(root.dir = "datos")
+library(ggplot2)
+library(dplyr)
+library(reshape2)
+library(scales)
+library(sf)
+library(grid)
+library(gridExtra)
+library(plotly)
+library(crosstalk)
+library(purrr)
+library(forcats)
+```
+
+# Cómo usar estos apuntes {.sinsalto}
+
+<div class="clave">
+**En el examen:** 1) mira la figura del enunciado y busca en la tabla de abajo a qué práctica se parece;
+2) copia la plantilla de arranque; 3) traduce cada frase del enunciado con la **sección A**;
+4) si sale un error, ve a la **sección B**; 5) compara con la figura: título, nombres de ejes, leyenda, colores y orden.
+</div>
+
+<table class="indice">
+<tr><th>Sección</th><th>Contenido</th><th>Pág.</th></tr>
+<tr><td>A</td><td>Qué me piden → qué escribo (datos, tipo de gráfico, aspecto, composición, animación)</td><td><span class="pag" data-sec="A"></span></td></tr>
+<tr><td>B</td><td>Errores típicos y cómo arreglarlos</td><td><span class="pag" data-sec="B"></span></td></tr>
+<tr><td>C</td><td>Referencia de ggplot2</td><td><span class="pag" data-sec="C"></span></td></tr>
+<tr><td>D</td><td>Referencia de plotly</td><td><span class="pag" data-sec="D"></span></td></tr>
+<tr><td>E</td><td>Preparar los datos (lectura, conversiones, dplyr, melt, uniones, factores)</td><td><span class="pag" data-sec="E"></span></td></tr>
+<tr><td>F</td><td>Prácticas de ggplot2 resueltas (Ej. 1 a 5)</td><td><span class="pag" data-sec="F"></span></td></tr>
+<tr><td>G</td><td>Prácticas de plotly resueltas (P. 1 a 6)</td><td><span class="pag" data-sec="G"></span></td></tr>
+<tr><td>H</td><td>Plantillas de otros gráficos (ggplot2 y plotly)</td><td><span class="pag" data-sec="H"></span></td></tr>
+</table>
+
+#### ¿A qué práctica se parece la figura del enunciado?
+
+| La figura muestra… | Ir a |
+|---|---|
+| Puntos con curva o recta de regresión; puntos coloreados por grupo; barras de conteo; cajas por grupo | F1 (Ej. 1, queratocono) <span class="pag" data-sec="F1"></span> |
+| Histograma con curva de densidad; densidades superpuestas; cajas por estado ordenadas | F2 (Ej. 2, hospitales) <span class="pag" data-sec="F2"></span> |
+| Mapa del mundo coloreado (shapefile) | F3 (Ej. 3) <span class="pag" data-sec="F3"></span> |
+| Varios paneles: rejilla de histogramas, o dispersión por tipo con regresión | F4 (Ej. 4, faceteado) <span class="pag" data-sec="F4"></span> |
+| Dispersión con densidades en los márgenes (varios gráficos en una página) | F5 (Ej. 5) <span class="pag" data-sec="F5"></span> |
+| Dispersión interactiva que dice cuántos puntos se solapan | G1 (P. 1) <span class="pag" data-sec="G1"></span> |
+| Dos puntos unidos por una línea por categoría (dumbbell); serie temporal con barra de rango | G2 (P. 2) <span class="pag" data-sec="G2"></span> |
+| Mapa de España por provincias; mapa coloreado por un valor (coropleto) | G3 (P. 3) <span class="pag" data-sec="G3"></span> |
+| Muchas barras pequeñas encima de un mapa de EE. UU. | G4 (P. 4) <span class="pag" data-sec="G4"></span> |
+| Burbujas que se mueven con un botón Play; líneas que crecen | G5 (P. 5) <span class="pag" data-sec="G5"></span> |
+| Filtros (desplegable, barra, casillas) junto a un gráfico | G6 (P. 6) <span class="pag" data-sec="G6"></span> |
+
+### Plantilla de arranque (copiar al principio del examen)
+
+```{r eval=FALSE}
+setwd("C:/Users/USUARIO/Desktop/examen")   # barras "/" (o "\\"), nunca una sola "\"
+# RStudio: Session > Set Working Directory > Choose Directory...
+
+library(ggplot2)     # gráficos estáticos
+library(dplyr)       # filter, select, mutate, group_by, summarise, joins, %>%
+library(reshape2)    # melt
+library(forcats)     # fct_reorder (ordenar categorías)
+library(sf)          # mapas con shapefile
+library(plotly)      # gráficos interactivos
+library(crosstalk)   # filtros enlazados
+library(purrr)       # accumulate (animación de líneas)
+# Si falta alguna: install.packages("nombre")
+
+datos <- read.csv("fichero.csv")   # separador ";" y coma decimal -> read.csv2()
+str(datos)       # tipos de cada columna (num, int, chr, Factor)
+head(datos)      # primeras filas
+names(datos)     # nombres exactos de las columnas (los espacios y "-" pasan a ".")
+summary(datos)
+```
+
+### El mismo gráfico en ggplot2 y en plotly
+
+:::: {.dos}
+::: {.col}
+```{r eval=FALSE}
+# ggplot2: capas con +, columnas sin ~
+ggplot(mpg, aes(x = displ, y = hwy,
+                colour = drv)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "Consumo y cilindrada",
+       x = "Cilindrada", y = "mpg",
+       colour = "Tracción") +
+  theme(legend.position = "bottom")
+```
+:::
+::: {.col}
+```{r eval=FALSE}
+# plotly: capas con %>%, columnas con ~
+plot_ly(mpg, x = ~displ, y = ~hwy,
+        color = ~drv) %>%
+  add_markers(alpha = 0.5) %>%
+  layout(title = "Consumo y cilindrada",
+         xaxis = list(title = "Cilindrada"),
+         yaxis = list(title = "mpg"),
+         legend = list(orientation = "h"))
+# o convertir el de ggplot2: ggplotly(g)
+```
+:::
+::::
+
+<div class="dos"><div>
+
+#### Antes de dar el examen por terminado
+
+- Se ejecuta todo desde cero (*Session > Restart R* y *Run All*, o *Knit*).
+- Título igual que en la figura (mayúsculas, tildes).
+- Nombres de los ejes y título de la leyenda.
+- Colores fijos o por variable, transparencia, tamaño.
+- Límites y marcas de los ejes; escala log si hace falta.
+- Orden de las categorías (`fct_reorder`, `reorder`, `levels`).
+- Leyenda: posición, o quitarla si no sale.
+- plotly: texto del ratón, animación, filtros.
+- Si piden guardar: `pdf()` + `dev.off()`, `ggsave()`, `saveWidget()`.
+
+</div><div>
+
+#### Si hay que entregar un R Markdown
+
+````markdown
+---
+title: "Examen de Visualización"
+author: "Mario Álvarez Martínez"
+output: html_document
+---
+
+`r ''````{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE,
+                      warning = FALSE)
+library(ggplot2); library(dplyr); library(plotly)
+```
+
+## Ejercicio 1
+
+`r ''````{r}
+datos <- read.csv("fichero.csv")
+```
+````
+
+</div></div>
+
+#### Atajos de RStudio
+
+<div class="dos"><div>
+<table class="atajos">
+<tr><td>Ctrl + Enter</td><td>ejecutar la línea o la selección</td></tr>
+<tr><td>Ctrl + Alt + R</td><td>ejecutar todo el script</td></tr>
+<tr><td>Ctrl + Shift + Enter</td><td>ejecutar el chunk (Rmd)</td></tr>
+<tr><td>Ctrl + Alt + I</td><td>insertar un chunk (Rmd)</td></tr>
+<tr><td>Ctrl + Shift + K</td><td>Knit: generar el HTML</td></tr>
+</table>
+</div><div>
+<table class="atajos">
+<tr><td>Ctrl + Shift + M</td><td>escribe <code>%&gt;%</code></td></tr>
+<tr><td>Alt + -</td><td>escribe <code>&lt;-</code></td></tr>
+<tr><td>Ctrl + Shift + C</td><td>comentar / descomentar</td></tr>
+<tr><td>Tab</td><td>autocompletar funciones y columnas</td></tr>
+<tr><td>F1 · <code>?geom_point</code></td><td>ayuda de una función</td></tr>
+</table>
+</div></div>
+
+# A. Qué me piden → qué escribo {#secA}
+
+## A1. Preparar los datos (sirve para ggplot2 y para plotly)
+
+| Me piden / necesito | Código |
+|---|---|
+| Leer CSV separado por comas | `datos <- read.csv("f.csv")` |
+| Leer CSV con `;` y coma decimal, con tildes | `datos <- read.csv2("f.csv", encoding = "UTF-8")` |
+| Una columna por su número / varias | `datos[, 11]` · `datos[, c(11, 17, 23)]` |
+| Una columna por su nombre | `datos$K1` · `datos[["K1"]]` |
+| Convertir a número (venía como texto) | `datos[, 11] <- as.numeric(as.character(datos[, 11]))` ("Not Available" pasa a NA) |
+| Convertir a factor (categoría) | `factor(na)` (colores discretos, barras y cajas por grupo) |
+| Renombrar columnas | `colnames(d)[1:3] <- c("Heart_Attack", "Heart_Failure", "Pneumonia")` · `rename(d, nuevo = viejo)` · `names(d)[3] <- "provincia"` |
+| Quedarme con unas filas | `filter(d, year == 2014)` · `subset(d, d[, 11] != "Not Available")` · `d[d$x > 3, ]` |
+| Quitar NA | `filter(d, !is.na(x))` · `na.omit(d)` · en funciones: `mean(x, na.rm = TRUE)` |
+| Solo grupos con más de 20 filas | `t <- table(d$State)` y `subset(d, t[d$State] > 20)` |
+| Media (u otro resumen) por grupo | `d %>% group_by(model) %>% summarise(c = mean(cty), h = mean(hwy))` |
+| Contar repeticiones | `d %>% group_by(cty, hwy) %>% summarise(n = n())` · `count(d, cut)` |
+| Columna nueva calculada | `mutate(d, densidad = Population / Area)` · `d$nueva <- d$a / d$b` |
+| Tabla ancha → larga (una fila por valor) | `molten <- melt(d)` → columnas `variable` y `value` |
+| Unir dos tablas por una columna | `inner_join(a, b, by = "Provider.Number")` · `left_join(...)` · `merge(a, b, by = "provincia")` |
+| Unir un mapa sf con datos | `merge(mapa_sf, datos, by = "provincia")` o `inner_join(mapa_sf, datos, by = "sovereignt")` (el **mapa primero**) |
+| Ordenar las categorías por un valor | `mutate(model = fct_reorder(model, c))` · en aes: `reorder(State, -valor, FUN = median)` (el `-` = descendente) |
+| Arreglar nombres de texto | `sub("^Provincia de ", "", x)` · `gsub(" ", "_", x)` · `toupper(x)` |
+| Partir una variable continua en grupos | `cut_interval(x, n = 6)` · `cut_interval(x, length = 1)` · `cut_number(x, n = 6)` |
+| Fechas | `as.Date("2016-01-01")` · `subset(dat, date >= "2016-01-01")` |
+
+## A2. Tipo de gráfico
+
+| Me piden | ggplot2 | plotly |
+|---|---|---|
+| Dispersión (puntos) | `geom_point()` | `add_markers()` |
+| Curva de regresión (suavizado) | `geom_smooth()` | `add_lines(y = ~fitted(loess(hwy ~ cty)))` |
+| Recta de regresión lineal | `geom_smooth(method = "lm")` (sin banda: `se = FALSE`) | `add_lines(y = ~fitted(lm(hwy ~ cty)))` |
+| Líneas / serie temporal | `geom_line()` (varias: `aes(group = city)` o `colour = city`) | `add_lines()` (varias: `color = ~city`) |
+| Barras que cuentan filas | `geom_bar()` | `add_histogram()` con x categórica |
+| Barras con alturas ya calculadas | `geom_col()` = `geom_bar(stat = "identity")` | `add_bars(x = ~cat, y = ~valor)` |
+| Barras horizontales | `+ coord_flip()` | `add_bars(x = ~valor, y = ~cat, orientation = "h")` |
+| Barras apiladas / juntas / al 100 % | `geom_bar(position = "stack")` / `"dodge"` / `"fill"` | `layout(barmode = "stack")` / `"group"` |
+| Histograma | `geom_histogram(bins = 20)` o `binwidth = 1` | `add_histogram(nbinsx = 20)` |
+| Histograma en densidad | `geom_histogram(aes(y = after_stat(density)), bins = 20)` | `add_histogram(histnorm = "probability density")` |
+| Curva de densidad | `geom_density()` (varias: `aes(fill = g), alpha = 0.2`) | `ggplotly()` de la versión ggplot |
+| Polígono de frecuencias | `geom_freqpoly(bins = 10)` | — |
+| Diagrama de cajas | `geom_boxplot()` | `add_boxplot()` |
+| Violín | `geom_violin()` | `add_trace(type = "violin")` |
+| Puntos con ruido (variable discreta) | `geom_jitter()` | — |
+| Segmentos / dumbbell | `geom_segment(aes(x = c, xend = h, y = model, yend = model))` | `add_segments(x = ~c, xend = ~h, y = ~model, yend = ~model)` |
+| Texto en el gráfico | `geom_text(aes(label = v))` · `annotate("text", x, y, label)` | `add_text(text = ~v)` · `add_annotations(...)` |
+| Línea horizontal / vertical / con pendiente | `geom_hline(yintercept = 5)` · `geom_vline(xintercept = 2)` · `geom_abline(intercept, slope)` | `add_segments(x = 0, xend = 10, y = 5, yend = 5)` |
+| Marcas en los márgenes (rug) | `geom_rug(col = "darkred", alpha = 0.1)` | — |
+| Mapa de un shapefile / sf | `ggplot(mapa) + geom_sf(aes(fill = valor))` | `plot_ly(mapa, split = ~nombre, color = ~valor)` |
+| Mapa coloreado por códigos (estados USA, ISO-3) | — | `plot_geo() %>% add_trace(z = ~v, locations = ~cod, locationmode = "USA-states")` |
+| Mapa de calor | `geom_tile(aes(x, y, fill = z))` | `add_heatmap(x, y, z)` |
+| Densidad 2D | `geom_density2d()` · `stat_bin2d()` | `add_histogram2d()` · `add_histogram2dcontour()` |
+| Gráfico 3D | — | `plot_ly(x = ~a, y = ~b, z = ~c) %>% add_markers()` |
+
+## A3. Aspecto: colores, títulos, ejes y leyenda
+
+| Me piden | ggplot2 | plotly |
+|---|---|---|
+| Color fijo para todo | `geom_point(colour = "orange")` (**fuera** de `aes`) | `color = I("orange")` (con `I()`) |
+| Color según una variable | `aes(colour = v)` · relleno (barras, densidad, mapa): `aes(fill = v)` | `color = ~v` |
+| Número tratado como categoría | `aes(colour = factor(na))` | `color = ~factor(cyl)` |
+| Colores elegidos a mano | `scale_colour_manual(values = c("orange", "purple"))` · `scale_fill_manual(...)` | `colors = c("orange", "purple")` |
+| Gradiente para valores continuos | `scale_fill_gradient(low = "red", high = "blue", limits = c(30, 90), name = "Esperanza de Vida")` | `colors = c("red", "blue")` + `colorbar(title = "…")` |
+| Gradiente con punto medio | `scale_fill_gradient2(low, mid, high, midpoint = 0)` | `colors = colorRamp(c("red", "white", "blue"))` |
+| Paleta de colores | `scale_fill_brewer(palette = "Set2")` (Set1, Dark2, Pastel1, Accent) | `colors = "Set2"` / `colors = viridisLite::inferno(10)` |
+| Transparencia | `geom_point(alpha = 0.2)` · `alpha = I(1/3)` | `add_markers(alpha = 0.2)` (solo un valor fijo) |
+| Tamaño según variable | `aes(size = pop)` | `size = ~pop` (rango: `sizes = c(10, 100)`) |
+| Forma de los puntos | `aes(shape = v)` · fija: `shape = 17` | `symbol = ~v` · fija: `symbol = I(18)` |
+| Borde de los puntos | `geom_point(shape = 21, colour = "black", fill = "red")` | `stroke = I("black"), span = I(1)` |
+| Grosor y tipo de línea | `geom_line(linewidth = 1, linetype = "dashed")` | `add_lines(line = list(width = 1, dash = "dash"))` · `linetype = ~city` |
+| Título del gráfico | `ggtitle("…")` · `labs(title = "…")` | `layout(title = "…")` |
+| Título centrado / grande | `theme(plot.title = element_text(hjust = 0.5, size = 16, face = "bold"))` | `layout(title = list(text = "…", x = 0.5))` |
+| Nombre de los ejes | `xlab("…") + ylab("…")` · `labs(x = "…", y = "…")` | `layout(xaxis = list(title = "…"), yaxis = list(title = "…"))` |
+| Límites de un eje (quita lo de fuera) | `scale_x_continuous(limits = c(10, 20))` · `xlim(10, 20)` | `layout(xaxis = list(range = c(10, 20)))` |
+| Zoom sin quitar datos | `coord_cartesian(xlim = c(10, 20))` | igual que arriba |
+| Marcas del eje | `scale_x_continuous(breaks = seq(0, 100, 10))` | `layout(xaxis = list(dtick = 10))` · `tickvals`, `ticktext` |
+| Eje logarítmico | `scale_x_log10()` | `layout(xaxis = list(type = "log"))` |
+| Girar etiquetas del eje x | `theme(axis.text.x = element_text(angle = 90, hjust = 1))` | `layout(xaxis = list(tickangle = -90))` |
+| Quitar texto o título de un eje | `theme(axis.text.x = element_blank(), axis.title.x = element_blank())` | `layout(yaxis = list(showticklabels = FALSE, title = ""))` |
+| Quitar la leyenda | `theme(legend.position = "none")` · en una capa: `show.legend = FALSE` | `showlegend = FALSE` · `hide_legend()` |
+| Título de la leyenda | `labs(fill = "Tipología")` · `labs(colour = "…")` · `name =` en `scale_*` | continua: `colorbar(title = "…")` |
+| Posición de la leyenda | `theme(legend.position = "bottom")` · dentro: `theme(legend.position = c(1, 1), legend.justification = c(1, 1))` | `layout(legend = list(x = 1, y = 1))` · `colorbar(y = 0.5)` |
+| Nombre de una serie en la leyenda | — | `add_markers(..., name = "mpg city")` |
+| Texto al pasar el ratón | (en ggplotly: `ggplotly(g, tooltip = "text")` con `aes(text = v)`) | `text = ~paste("n=", n), hoverinfo = "text"` · nada: `hoverinfo = "none"` |
+| Fondo / tema | `theme_bw()` · `theme_minimal()` · `theme_classic()` | — |
+
+## A4. Composición y guardado
+
+| Me piden | ggplot2 | plotly |
+|---|---|---|
+| Paneles en rejilla (filas ~ columnas) | `facet_grid(diam ~ na)` · solo filas: `facet_grid(variable ~ .)` · solo columnas: `facet_grid(. ~ cyl)` | `subplot(lista, nrows = 2)` |
+| Paneles en cinta | `facet_wrap(~ Hospital.Ownership)` (`ncol = 3`, `nrow = 1`) | — |
+| Escalas libres en paneles | `facet_grid(variable ~ ., scales = "free_y")` | ya son libres (compartir: `shareX = TRUE`) |
+| Voltear los ejes | `coord_flip()` | intercambiar `x` e `y` |
+| Varios gráficos en una página | `grid.newpage()` + `pushViewport(viewport(layout = grid.layout(4, 4)))` + `print(g, vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))` · o `grid.arrange(a, b, ncol = 2)` | `subplot(p1, p2, nrows = 2, heights = c(0.3, 0.7), margin = 0.1)` |
+| Filtros al lado del gráfico | — | `bscols(widths = c(4, 8), filtros, grafico)` |
+| Guardar en PDF / PNG | `ggsave("g.pdf", width = 8, height = 8)` · `pdf("g.pdf", height = 8, width = 8)` … `dev.off()` | `htmlwidgets::saveWidget(p, "g.html")` |
+| Hacer interactivo un ggplot | — | `ggplotly(g)` |
+
+## A5. Interacción y animación (plotly)
+
+| Me piden | plotly |
+|---|---|
+| Barra para elegir el rango de fechas | `p %>% rangeslider()` |
+| Animar por años | `add_markers(frame = ~year, ids = ~country)` (`ids` = transición suave de cada punto) |
+| Animar también el año de fondo | `frame = ~year` en `plot_ly()` y `add_text(x, y, text = ~year, textfont = list(size = 150, color = toRGB("gray80")))` |
+| Personalizar el texto sobre la barra | `animation_slider(currentvalue = list(prefix = "Año: ", font = list(color = "red")))` |
+| Botón de reproducción | `animation_button(label = "Reproducir", x = 1, xanchor = "right", y = 0, yanchor = "bottom")` |
+| Velocidad de la animación | `animation_opts(frame = 1000, transition = 500, easing = "elastic", redraw = FALSE)` |
+| Animar un gráfico de líneas | preparar: `split(.$year) %>% accumulate(~bind_rows(.x, .y)) %>% set_names(1998:2018) %>% bind_rows(.id = "frame")` y `add_lines(frame = ~frame)` |
+| Los puntos desaparecen en la animación | hay años sin datos: `filter(year >= 2005)` o `filter(!is.na(x))` |
+| Resaltar al hacer clic (vistas enlazadas) | `highlight_key(d, ~city)` + `highlight(on = "plotly_click", off = "plotly_doubleclick", selectize = TRUE, dynamic = TRUE, persistent = TRUE)` |
+| Filtros de crosstalk | `tx <- highlight_key(txhousing)` · `filter_select("city", "Cities", tx, ~city)` · `filter_slider("sales", "Sales", tx, ~sales)` · `filter_checkbox("year", "Year", tx, ~year, inline = TRUE)` · en columna: `bscols(widths = c(12, 12, 12), f1, f2, f3)` |
+
+# B. Errores típicos y cómo arreglarlos {#secB}
+
+| Mensaje o síntoma | Causa | Solución |
+|---|---|---|
+| `could not find function "ggplot"` / `"%>%"` / `"plot_ly"` | librería sin cargar | `library(ggplot2)` · `library(dplyr)` · `library(plotly)` |
+| `there is no package called 'X'` | no instalada | `install.packages("X")` |
+| `cannot open file 'f.csv': No such file` | directorio de trabajo mal | `getwd()`, `setwd("C:/…")`, `list.files()` |
+| `object 'K1.salida' not found` | nombre de columna mal escrito | `names(datos)` (`K1-salida` se lee como `K1.salida`; espacios → `.`) |
+| `Error: unexpected '+'` / la capa no se añade | el `+` está al principio de la línea | el `+` (o el `%>%`) siempre **al final** de la línea |
+| `Discrete value supplied to continuous scale` | la columna es texto | `as.numeric(as.character(x))` |
+| `StatBin requires a continuous x` / el histograma sale raro | x es texto | convertir a número |
+| El eje va de 0 a 100 en vez de los valores reales | se usaron los códigos de un factor | `as.numeric(as.character(x))`, no `as.numeric(x)` sobre un factor |
+| `NAs introduced by coercion` (aviso) | había "Not Available" | normal: esas filas pasan a NA |
+| `Removed 26 rows containing non-finite values` (aviso) | NA o puntos fuera de `limits` | normal; si molesta, `filter(!is.na(x))` |
+| La leyenda sale como barra de colores y quería categorías | el número es continuo | `factor(v)` |
+| `color = "orange"` crea una leyenda "orange" (plotly) | plotly lo toma como categoría | `color = I("orange")` |
+| `object 'cty' not found` en plotly | falta la tilde | `x = ~cty` |
+| En ggplot el color fijo no se aplica | se puso dentro de `aes()` | fuera: `geom_point(colour = "red")` |
+| `geom_bar` cuenta en vez de usar mis valores | falta `stat = "identity"` | `geom_col()` |
+| Las facetas o las categorías salen en orden alfabético | es el orden por defecto | `factor(x, levels = c("b", "a", "c"))` |
+| El mapa no sale tras unir (sf) | la unión perdió la geometría | `merge(sf, datos)` con el sf **primero** |
+| Provincias o países sin color | los nombres no coinciden | `setdiff(datos$provincia, mapa$provincia)` y arreglar con `sub()` |
+| `pdf()` deja el fichero vacío o bloqueado | no se cerró | `dev.off()` al final |
+| No sale el gráfico en el Rmd | se asignó a una variable | escribir la variable (`p`) en una línea sola |
+| El eje se llama `outcome3[, 11]` | `aes()` con el número de columna | ponerle nombre con `xlab()` / `ylab()` |
+| Tildes raras (Ã¡) | codificación | `read.csv(..., encoding = "UTF-8")` o `fileEncoding = "latin1"` |
+| Animación: los puntos desaparecen | años con NA | filtrar esos años (`filter(year >= 2005)`) |
+| Las líneas animadas no se acumulan | falta preparar los datos | `split` + `accumulate` + `bind_rows(.id = "frame")` |
+
+# C. Referencia de ggplot2 {#secC}
+
+## C1. Estructura
+
+```{r eval=FALSE}
+ggplot(data = datos, mapping = aes(x = var1, y = var2, colour = var3)) +   # datos y estéticas globales
+  geom_point(alpha = 0.5) +                    # capa 1 (estéticas fijas fuera de aes)
+  geom_smooth(aes(linetype = var3), method = "lm") +   # capa 2 (estéticas propias)
+  facet_wrap(~ var4) +                         # paneles
+  scale_colour_manual(values = c("orange", "purple")) +   # escalas
+  coord_flip() +                               # coordenadas
+  labs(title = "Título", x = "Eje X", y = "Eje Y", colour = "Leyenda") +
+  theme_bw() + theme(legend.position = "bottom")
+```
+
+- Las estéticas de `ggplot()` las heredan todas las capas; las de una capa solo valen para esa capa.
+- Una capa puede usar otros datos: `geom_smooth(data = filter(mpg, class == "subcompact"))`.
+- Los gráficos son objetos: `g <- ggplot(...)` y luego `g + geom_point()`.
+- **Estéticas:** `x`, `y`, `colour` (puntos, líneas, bordes), `fill` (relleno de barras, cajas, densidades, mapas), `size`, `shape` (solo puntos), `linetype` (solo líneas), `alpha`, `group` (una línea por grupo), `label` (texto).
+
+## C2. Geometrías
+
+| Geom | Para qué | Estéticas / parámetros útiles |
+|---|---|---|
+| `geom_point()` | dispersión | `colour`, `size`, `shape`, `alpha` |
+| `geom_jitter(width = 0.2)` | puntos con ruido (x discreta) | igual que point |
+| `geom_smooth()` | curva loess (con banda) | `method = "lm"`, `se = FALSE`, `colour` |
+| `geom_line()` / `geom_path()` | líneas (ordenadas por x / en orden de filas) | `group`, `linetype`, `linewidth` |
+| `geom_bar()` | barras que cuentan | `fill`, `position = "stack"/"dodge"/"fill"` |
+| `geom_col()` | barras con y dada | `x`, `y`, `fill` |
+| `geom_histogram()` | histograma | `bins = 20`, `binwidth`, `aes(y = after_stat(density))`, `colour = "black"` |
+| `geom_freqpoly()` | polígono de frecuencias | `bins` |
+| `geom_density()` | densidad | `fill`, `alpha`, `colour` |
+| `geom_boxplot()` | cajas | `x` discreta, `y` continua; `outlier.colour` |
+| `geom_violin()` | violín | igual que boxplot |
+| `geom_text()` / `geom_label()` | texto | `label`, `vjust`, `hjust`, `size` |
+| `geom_hline()` / `geom_vline()` / `geom_abline()` | líneas de referencia | `yintercept`, `xintercept`, `intercept`, `slope` |
+| `geom_segment()` | segmentos | `x`, `xend`, `y`, `yend` |
+| `geom_rect()` | resaltar una zona | `xmin`, `xmax`, `ymin`, `ymax` |
+| `geom_rug()` | marcas en los márgenes | `col`, `alpha`, `sides = "bl"` |
+| `geom_tile()` | mapa de calor | `fill` |
+| `geom_area()` / `geom_ribbon()` | área / banda | `ymin`, `ymax` |
+| `geom_errorbar()` | barras de error | `ymin`, `ymax`, `width` |
+| `geom_density2d()` · `stat_bin2d()` · `geom_hex()` | densidad 2D | `bins` |
+| `geom_sf()` | mapas (objetos sf) | `fill`, `colour` |
+
+## C3. Estadísticas y posiciones
+
+- Variables calculadas: `after_stat(count)`, `after_stat(density)` (antes `..count..`, `..density..`).
+  Histograma en densidad: `geom_histogram(aes(y = after_stat(density)))`.
+- `stat_bin(geom = "bar")` es lo mismo que `geom_bar(stat = "bin")`. `geom_bar(stat = "identity")` = `geom_col()`.
+- `stat_summary(fun = mean, geom = "point")`: dibuja la media de y por cada x.
+- Posiciones: `"stack"` (apiladas, por defecto), `"dodge"` (una al lado de otra), `"fill"` (proporciones, 100 %),
+  `"identity"` (superpuestas, usar `alpha`), `"jitter"`.
+
+## C4. Facetas
+
+```{r eval=FALSE}
++ facet_grid(fila ~ columna)                     # rejilla:  facet_grid(diam ~ na)
++ facet_grid(variable ~ .)                       # una columna de paneles
++ facet_grid(. ~ cyl)                            # una fila de paneles
++ facet_grid(cyl ~ drv, margins = TRUE)          # con paneles de totales
++ facet_wrap(~ var, ncol = 3)                    # cinta
++ facet_wrap(~ var, scales = "free_y")           # "fixed", "free", "free_x", "free_y"
++ facet_wrap(~ cut_interval(displ, n = 6))      # facetar una continua: discretizarla
+```
+
+## C5. Coordenadas
+
+| Función | Efecto |
+|---|---|
+| `coord_flip()` | intercambia x e y (barras o densidades horizontales) |
+| `coord_cartesian(xlim = c(0, 10))` | zoom sin quitar datos |
+| `coord_fixed(ratio = 1)` | misma escala en x e y |
+| `coord_polar(theta = "y")` | circular (tarta = barra apilada + polar) |
+| `coord_sf()` | mapas (la pone `geom_sf` sola) |
+
+## C6. Escalas
+
+| Función | Uso |
+|---|---|
+| `scale_x_continuous(limits = c(10, 20), breaks = …, labels = …)` | eje continuo (`xlim(10, 20)` es el atajo) |
+| `scale_x_discrete(limits = c("a", "b"))` | orden o subconjunto de categorías |
+| `scale_x_log10()` · `scale_y_sqrt()` | transformaciones |
+| `scale_y_continuous(labels = percent)` · `labels = comma` | formatos (librería scales) |
+| `scale_colour_manual(values = c(…))` · `scale_fill_manual(…)` | colores a mano (variable discreta) |
+| `scale_colour_brewer(palette = "Set1")` · `scale_fill_brewer()` | paletas ColorBrewer (discreta) |
+| `scale_fill_gradient(low, high, limits, name)` | gradiente de 2 colores (continua) |
+| `scale_fill_gradient2(low, mid, high, midpoint)` | gradiente divergente |
+| `scale_fill_gradientn(colours = terrain.colors(5))` · `scale_fill_viridis_c()` | gradiente de n colores |
+| `scale_size(range = c(1, 10))` · `scale_shape_manual(values = c(1, 17))` | tamaños y formas |
+
+## C7. Etiquetas y temas
+
+```{r eval=FALSE}
++ ggtitle("Título") + xlab("Eje X") + ylab("Eje Y")
++ labs(title = "Título", subtitle = "Sub", caption = "Fuente", x = "X", y = "Y",
+       colour = "Leyenda color", fill = "Leyenda relleno", size = "Leyenda tamaño")
++ theme(plot.title = element_text(hjust = 0.5, size = 20, colour = "red", face = "bold"),
+        axis.text.x = element_text(angle = 90, hjust = 1),   # girar etiquetas
+        axis.title.x = element_blank(),                       # quitar título del eje
+        axis.text.y = element_blank(),                        # quitar números del eje
+        legend.position = "none",                             # "bottom", "top", c(1, 1)
+        legend.justification = c(1, 1),
+        panel.background = element_rect(fill = "white"),
+        panel.grid.minor = element_blank())
++ theme_bw()    # theme_minimal(), theme_classic(), theme_gray() (por defecto), theme_void()
+```
+
+## C8. Varios gráficos y guardar
+
+```{r eval=FALSE}
+library(grid)
+grid.newpage()
+pushViewport(viewport(layout = grid.layout(2, 2)))          # rejilla 2 x 2
+print(a, vp = viewport(layout.pos.row = 1, layout.pos.col = 1:2))
+print(b, vp = viewport(layout.pos.row = 2, layout.pos.col = 1))
+print(c, vp = viewport(layout.pos.row = 2, layout.pos.col = 2))
+
+library(gridExtra)
+grid.arrange(a, b, c, ncol = 2)
+grid.arrange(a, b, c, layout_matrix = rbind(c(1, 1), c(2, 3)))
+
+ggsave("grafico.pdf", plot = g, width = 8, height = 8)    # .png con dpi = 300
+pdf("grafico.pdf", height = 8, width = 8)                 # varios gráficos en un pdf
+print(g1); print(g2)
+dev.off()
+```
+
+# D. Referencia de plotly {#secD}
+
+## D1. Estructura
+
+```{r eval=FALSE}
+plot_ly(datos, x = ~var1, y = ~var2, color = ~var3) %>%   # base: ~ delante de cada columna
+  add_markers(alpha = 0.5, text = ~nombre, hoverinfo = "text") %>%   # capa
+  add_lines(y = ~fitted(lm(var2 ~ var1)), color = I("black"), name = "Regresión") %>%
+  layout(title = "Título",
+         xaxis = list(title = "Eje X", range = c(0, 10)),
+         yaxis = list(title = "Eje Y", type = "log"),
+         showlegend = FALSE)
+```
+
+- Lo que se pone en `plot_ly()` lo heredan todas las capas `add_*()` (salvo `inherit = FALSE`).
+- Entre capas se pueden usar verbos de dplyr: `p %>% group_by(cty, hwy) %>% summarise(n = n()) %>% add_markers(...)`.
+- Valor fijo: `I()` → `color = I("red")`, `symbol = I(18)`, `size = I(5)`.
+- Si no se pone ninguna `add_*()`, plotly elige el tipo solo (aviso "No trace type specified").
+
+## D2. Parámetros de `plot_ly()` y de las capas
+
+| Parámetro | Uso |
+|---|---|
+| `x`, `y`, `z` | variables (`~col`) |
+| `color` / `colors` | variable de color / paleta o colores (`colors = c("blue", "red")`, `"Set2"`) |
+| `alpha` | transparencia fija (0–1) |
+| `size` / `sizes` | variable de tamaño / rango (`sizes = c(10, 100)`) |
+| `symbol` / `symbols` | forma de los puntos |
+| `linetype` / `linetypes` | tipo de línea (`"solid"`, `"dash"`, `"dot"`, `"dashdot"`, `"longdash"`) |
+| `stroke`, `span` | color y grosor del borde (`stroke = I("black"), span = I(1)`) |
+| `text`, `hoverinfo` | texto del ratón: `text = ~paste(a, b), hoverinfo = "text"`; `"none"`, `"x"`, `"x+y"` |
+| `hoveron = "fills"` | en mapas y polígonos: el ratón actúa sobre el área |
+| `name`, `showlegend` | nombre en la leyenda / mostrarla o no |
+| `split` | una traza por valor (cada provincia un polígono) |
+| `frame`, `ids` | animación / identidad de cada objeto entre fotogramas |
+| `orientation = "h"` | barras horizontales |
+| `height`, `width` | tamaño en píxeles |
+
+## D3. Capas `add_*()`
+
+| Capa | Dibuja | Notas |
+|---|---|---|
+| `add_markers()` | puntos | `alpha`, `size`, `symbol`, `color` |
+| `add_lines()` | líneas ordenadas por x | `line = list(width = 1)` |
+| `add_paths()` | líneas en el orden de las filas | |
+| `add_segments(x, xend, y, yend)` | segmentos (dumbbell, slopegraph) | |
+| `add_text(text = ~v, textposition = "top middle")` | texto | `textfont = list(size, color)` |
+| `add_annotations(x, y, text, showarrow = FALSE)` | anotaciones | `xanchor = "right"` |
+| `add_bars(x, y)` | barras con valores dados | `orientation = "h"` |
+| `add_histogram(x)` | barras de conteo / histograma | `nbinsx`, `histnorm = "probability density"` |
+| `add_boxplot(y, x)` | cajas | `boxpoints = "suspectedoutliers"` |
+| `add_ribbons(ymin, ymax)` | banda | |
+| `add_area()` · `add_polygons()` | área / polígonos | `add_polygons(split = ~subregion, hoveron = "fills")` |
+| `add_heatmap(x, y, z)` | mapa de calor | |
+| `add_histogram2d()` · `add_histogram2dcontour()` | densidad 2D | `nbinsx`, `zsmooth = "best"` |
+| `add_contour()` · `add_surface()` | contornos / superficie 3D | |
+| `add_trace(type = "...")` | cualquier tipo (`"violin"`, `"parcoords"`, `"choropleth"`) | |
+
+## D4. `layout()`, leyenda y barra de color
+
+```{r eval=FALSE}
+layout(p,
+  title = "Título",
+  xaxis = list(title = "X", range = c(0, 400), type = "log", tickangle = -90,
+               showgrid = FALSE, zeroline = FALSE, showticklabels = FALSE,
+               tickvals = c(1, 2), ticktext = c("Ciudad", "Carretera"), dtick = 10),
+  yaxis = list(title = "", range = c(50000, 300000)),
+  legend = list(x = 1, y = 1, orientation = "h"),
+  showlegend = FALSE,
+  hovermode = "y",          # "x", "closest", FALSE
+  barmode = "group",        # "stack", "overlay"
+  margin = list(l = 50, r = 20, t = 40, b = 40))
+p %>% hide_legend()
+p %>% colorbar(title = "Sanciones", y = 0.5, limits = c(0, 100),
+               tickvals = log10(c(10, 100, 1000)), ticktext = c("10", "100", "1k"))
+p %>% config(displayModeBar = FALSE)
+```
+
+## D5. Mapas
+
+```{r eval=FALSE}
+# 1) Objetos sf (shapefile, rnaturalearth): plot_ly los entiende directamente
+library(sf); library(rnaturalearth)
+spain <- ne_states(country = "Spain", returnclass = "sf")      # provincias
+world <- ne_countries(returnclass = "sf")                      # países
+mapa  <- st_read("fichero.shp")                                # shapefile
+plot_ly(spain, split = ~name_es, color = ~valor, text = ~name_es,
+        hoveron = "fills", hoverinfo = "text") %>% hide_legend()
+
+# 2) Coropleto por códigos (plot_geo): estados USA, países ISO-3, nombres de país
+g <- list(scope = "usa", projection = list(type = "albers usa"), lakecolor = toRGB("white"))
+plot_geo() %>%
+  add_trace(z = ~densidad, text = state.name, span = I(0),
+            locations = state.abb, locationmode = "USA-states") %>%
+  layout(geo = g)
+# locationmode: "USA-states", "ISO-3", "country names" · proyecciones: "mercator", "orthographic",
+# "natural earth", "robinson", "albers usa"...
+```
+
+## D6. Combinar vistas: `subplot()`
+
+```{r eval=FALSE}
+subplot(p1, p2)                                          # uno al lado del otro
+subplot(p1, p2, nrows = 2, shareX = TRUE, titleX = FALSE, titleY = TRUE)
+subplot(p1, p2, widths = c(0.2, 0.8), margin = 0)        # anchos relativos
+subplot(subplot(lista_de_graficos, margin = 0.01), mapa,  # subplots anidados
+        nrows = 2, heights = c(0.3, 0.7), margin = 0.1)
+plotly_empty()                                           # hueco vacío en la rejilla
+```
+
+## D7. Animación
+
+```{r eval=FALSE}
+p <- plot_ly(datos, x = ~import, y = ~export, size = ~pop, color = ~region,
+             frame = ~year, text = ~country, hoverinfo = "text") %>%
+  add_markers(ids = ~country)
+p %>%
+  animation_opts(frame = 1000, transition = 500, easing = "elastic", redraw = FALSE) %>%
+  animation_button(label = "Reproducir", x = 1, xanchor = "right", y = 0, yanchor = "bottom") %>%
+  animation_slider(currentvalue = list(prefix = "Año: ", font = list(color = "red")))
+# frame numérico: orden numérico · texto: alfabético · factor: el orden de sus niveles
+# Animar líneas: preparar los datos acumulados (ver G5, ejercicio 3)
+```
+
+## D8. Vistas enlazadas y filtros (crosstalk)
+
+```{r eval=FALSE}
+library(crosstalk)
+tx <- highlight_key(txhousing, ~city)          # clave: qué se resalta
+base <- plot_ly(tx, color = I("black")) %>% group_by(city)
+serie <- base %>% add_lines(x = ~date, y = ~median)
+highlight(serie, on = "plotly_click", off = "plotly_doubleclick",
+          selectize = TRUE, dynamic = TRUE, persistent = TRUE)
+subplot(vista1, vista2) %>% highlight(on = "plotly_selected")   # selección en una resalta la otra
+
+tx <- highlight_key(txhousing)                  # filtros: eliminan lo no seleccionado
+bscols(widths = c(4, 8),
+       list(filter_select("city", "Cities", tx, ~city),          # desplegable (categorías)
+            filter_slider("sales", "Sales", tx, ~sales),         # barra (números)
+            filter_checkbox("year", "Year", tx, ~year, inline = TRUE)),   # casillas
+       plot_ly(tx, x = ~date, y = ~median, showlegend = FALSE) %>% add_lines(color = ~city))
+```
+
+## D9. ggplotly y guardar
+
+```{r eval=FALSE}
+g <- ggplot(mpg, aes(displ, hwy, colour = class)) + geom_point()
+ggplotly(g)                                    # convierte el ggplot en interactivo
+ggplotly(g, tooltip = c("x", "colour"), dynamicTicks = TRUE)
+htmlwidgets::saveWidget(p, "grafico.html")     # HTML autocontenido
+```
+
+# E. Preparar los datos {#secE}
+
+## E1. Leer y mirar
+
+```{r eval=FALSE}
+datos <- read.csv("f.csv")                                   # coma
+datos <- read.csv2("f.csv", encoding = "UTF-8")              # punto y coma, coma decimal
+datos <- read.csv("f.csv", stringsAsFactors = TRUE)          # texto como factor
+str(datos); head(datos, 10); names(datos); summary(datos); dim(datos); nrow(datos)
+table(datos$State)          # cuántas filas de cada valor
+unique(datos$region)        # valores distintos
+range(datos$K1, na.rm = TRUE)
+```
+
+## E2. Conversiones
+
+```{r eval=FALSE}
+x <- as.numeric(as.character(x))      # texto o factor -> número ("Not Available" -> NA)
+x <- factor(x)                        # -> categoría
+x <- factor(x, levels = c("bajo", "medio", "alto"))   # orden de las categorías
+x <- as.character(x)
+d$date <- as.Date(d$date)
+round(x, 1); format(x, big.mark = ".", decimal.mark = ",")
+```
+
+## E3. dplyr (con `%>%`)
+
+```{r eval=FALSE}
+d %>% filter(year == 2014, region == "Europe & Central Asia")      # filas (coma = Y)
+d %>% filter(year >= 2005 | is.na(x))                               # | = O
+d %>% select(country, year, import)                                 # columnas (-col quita)
+d %>% mutate(densidad = Population / Area, log_s = log10(s))        # columnas nuevas
+d %>% rename(sovereignt = X)                                        # nuevo = viejo
+d %>% arrange(desc(sales))                                          # ordenar
+d %>% group_by(model) %>% summarise(c = mean(cty), h = mean(hwy), n = n())
+d %>% count(cut)                                                    # = group_by + n()
+d %>% top_n(5, sales)  ;  d %>% slice_max(sales, n = 5)
+d %>% distinct(city)
+inner_join(a, b, by = "id")   # solo las que están en las dos
+left_join(a, b, by = "id")    # todas las de a
+semi_join(a, b, by = "id")    # filas de a que tienen pareja en b
+```
+
+## E4. Reestructurar y unir
+
+```{r eval=FALSE}
+library(reshape2)
+molten <- melt(outcomesel)                         # todas las columnas a 'variable' + 'value'
+molten <- melt(outcomesel, measure.vars = 1:3)
+em <- melt(economics, id = "date")                 # mantener 'date' como identificador
+completo <- merge(spain, datos, by = "provincia")  # merge mantiene el objeto sf
+setdiff(datos$provincia, spain$provincia)          # nombres que no casan
+```
+
+## E5. Factores y orden
+
+```{r eval=FALSE}
+p <- p %>% mutate(model = fct_reorder(model, c))   # forcats: model ordenado por c
+aes(x = reorder(State, -valor, FUN = median))      # ordenar por la mediana, descendente
+levels(f); droplevels(f); fct_rev(f)
+```
+
+## E6. Base R útil
+
+```{r eval=FALSE}
+subset(d, t[d$State] > 20)                        # filas que cumplen
+d[d$na == 1, c("K1", "K2")]                       # filas y columnas
+colnames(d)[1:3] <- c("a", "b", "c")
+sub("^MSFT.", "", names(dat))                     # quitar un prefijo
+paste("n=", n); paste0(a, ": ", b, " sanciones")
+lapply(vars, function(v) plot_ly(x = state.x77[, v]))   # una gráfica por columna
+seq(0, 100, by = 10); rep(1, 1500); rnorm(1500, mean = -1); set.seed(288)
+```
+
+## E7. Datos que ya trae R o que se descargan
+
+| Datos | Origen | Contenido |
+|---|---|---|
+| `mpg` | ggplot2 | coches: `cty`, `hwy`, `displ`, `class`, `drv`, `cyl`, `model`, `manufacturer` |
+| `diamonds` | ggplot2 | `carat`, `cut`, `color`, `clarity`, `price` |
+| `economics` | ggplot2 | serie temporal: `date`, `unemploy`, `uempmed`, `pop` |
+| `txhousing` | ggplot2 | vivienda en Texas: `city`, `year`, `month`, `sales`, `median`, `date` |
+| `iris`, `mtcars`, `state.x77`, `state.name`, `state.abb` | R base | flores, coches, estados de EE. UU. |
+| `getSymbols("MSFT", auto.assign = FALSE)` | quantmod | cotizaciones de bolsa |
+| `WDI(country = "all", indicator = c(...), start, end, extra = TRUE)` | WDI | Banco Mundial |
+| `ne_states(country = "Spain", returnclass = "sf")` · `ne_countries(returnclass = "sf")` | rnaturalearth | mapas |
+
+# F. Prácticas de ggplot2 resueltas {#secF}
+
+## F1. Ejercicio 1 - Queratocono {#secF1}
+
+Datos: `Queratocono.csv` (K1, K2, ch, na, diam, grosor, grosor1, K1-salida…).
+
+```{r}
+datos <- read.csv("Queratocono.csv")
+names(datos)      # "K1-salida" se convierte en K1.salida
+```
+
+#### 1. K1 frente a K2 con curva de regresión y con recta de regresión.
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3.3}
+ggplot(datos, aes(x = K1, y = K2)) + geom_point() + geom_smooth()
+ggplot(datos, aes(x = K1, y = K2)) + geom_point() + geom_smooth(method = "lm")
+```
+
+#### 2. K1 frente a K2 separando por `na`, con título. · 3. K1 frente a K1.salida.
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3.3}
+ggplot(datos, aes(x = K1, y = K2, colour = factor(na))) +
+  geom_point() + geom_smooth(method = "lm") + ggtitle("Relación K1 y K2")
+ggplot(datos, aes(x = K1, y = K1.salida)) + geom_point()
+```
+
+#### 4. Barras según el grosor del anillo (relleno por `na`). · 5. K1-K2 en facetas por `diam` y `na`, color por grosor, transparencia 1/3.
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3.3}
+ggplot(datos, aes(x = factor(grosor), fill = factor(na))) + geom_bar()
+ggplot(datos, aes(x = K1, y = K2, colour = factor(grosor))) +
+  geom_point(alpha = I(1/3)) + facet_grid(diam ~ na)
+```
+
+#### 6. Cajas de K1 y de K2 según el grosor (por separado).
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3.3}
+ggplot(datos, aes(x = factor(grosor), y = K1)) + geom_boxplot()
+ggplot(datos, aes(x = factor(grosor), y = K2)) + geom_boxplot()
+```
+
+<div class="nota">
+`factor()` hace que un número (na, grosor) se trate como categoría: leyenda con valores sueltos y una barra o
+caja por valor. El título de la leyenda sale como `factor(na)`; para cambiarlo: `labs(colour = "Anillos")`.
+</div>
+
+## F2. Ejercicio 2 - Hospitales: histograma, densidades y cajas {#secF2}
+
+#### 1. Histograma (densidad, 20 bins) + curva de densidad roja, etiquetas y límites 10-20.
+
+```{r}
+outcome <- read.csv("outcome-of-care-measures.csv")
+outcome[, 11] <- as.numeric(as.character(outcome[, 11]))   # columna 11: muertes por ataque al corazón
+range(outcome[, 11], na.rm = TRUE)                         # comprobar: 10.1 21.9
+g <- ggplot(outcome, aes(x = outcome[, 11]))
+g + geom_histogram(aes(y = after_stat(density)), bins = 20) +
+  geom_density(colour = "red") +
+  xlab("Ratio de muertes en 30 días") +
+  ggtitle("Ataques al corazón. Ratio de muertes en 30 días") +
+  scale_x_continuous(limits = c(10, 20))
+```
+
+#### 2. Densidades superpuestas de las columnas 11, 17 y 23 (melt), transparencia 0.2, límites 5-20, título de leyenda.
+
+```{r}
+outcomesel <- outcome[, c(11, 17, 23)]
+colnames(outcomesel)[1:3] <- c("Heart_Attack", "Heart_Failure", "Pneumonia")
+outcomesel$Heart_Attack  <- as.numeric(as.character(outcomesel$Heart_Attack))
+outcomesel$Heart_Failure <- as.numeric(as.character(outcomesel$Heart_Failure))
+outcomesel$Pneumonia     <- as.numeric(as.character(outcomesel$Pneumonia))
+molten <- melt(outcomesel)          # columnas: variable (nombre) y value (número)
+ggplot(molten, aes(x = value, fill = variable)) +
+  geom_density(alpha = 0.2) +
+  scale_x_continuous(limits = c(5, 20)) +
+  xlab("Ratio de muertes cada 30 días") +
+  labs(fill = "Tipología")
+```
+
+#### 3. Cajas por estado (solo estados con más de 20 hospitales), etiquetas giradas; BONUS: ordenado por la mediana, descendente.
+
+```{r fig.width=7.5, fig.height=3.4, out.width="92%"}
+outcome <- read.csv("outcome-of-care-measures.csv")
+t <- table(outcome$State)
+outcome2 <- subset(outcome, t[outcome$State] > 20)
+outcome3 <- subset(outcome2, outcome2[, 11] != "Not Available")
+outcome3[, 11] <- as.numeric(as.character(outcome3[, 11]))
+p <- ggplot(outcome3, aes(x = State, y = outcome3[, 11])) + geom_boxplot() +
+  xlab("Estado") + ylab("Ratio de muertes en 30 días") +
+  ggtitle("Ratio de muertes por ataque al corazón") +
+  theme(axis.text.x = element_text(angle = 90))
+p
+ggplot(outcome3, aes(x = reorder(State, -outcome3[, 11], FUN = median), y = outcome3[, 11])) +
+  geom_boxplot() +
+  xlab("Estado") + ylab("Ratio de muertes en 30 días") +
+  ggtitle("Ratio de muertes por ataque al corazón") +
+  theme(axis.text.x = element_text(angle = 90))
+```
+
+<div class="nota">
+La figura 3 del enunciado tiene el eje Y de 0 a 100 porque allí no se convirtió la columna a número (dibuja los
+códigos del factor). Con la conversión sale como la figura 4, con valores reales.
+</div>
+
+## F3. Ejercicio 3 - Mapa del mundo con un shapefile {#secF3}
+
+#### Esperanza de vida en 1990 y 2013: unir shapefile y CSV, filtrar por año, relleno en gradiente rojo-azul (30-90).
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=5, fig.height=2.9}
+datos <- read.csv("datosmundo.csv")
+datos <- rename(datos, sovereignt = X)            # para poder unir por el nombre del país
+mundo <- st_read("ne_110m_admin_0_countries.shp", quiet = TRUE)
+mundo.f <- inner_join(mundo, datos, by = "sovereignt")
+mundo.f.1990 <- filter(mundo.f, X.1 == 1990)
+mundo.f.2013 <- filter(mundo.f, X.1 == 2013)
+
+gmundo1990 <- ggplot(mundo.f.1990,
+                     aes(fill = as.numeric(as.character(Life.expectancy.at.birth..years.)))) +
+  geom_sf() +
+  scale_fill_gradient(low = "red", high = "blue", limits = c(30, 90), "Esperanza de Vida") +
+  ggtitle("Esperanza de vida 1990")
+gmundo2013 <- ggplot(mundo.f.2013,
+                     aes(fill = as.numeric(as.character(Life.expectancy.at.birth..years.)))) +
+  geom_sf() +
+  scale_fill_gradient(low = "red", high = "blue", limits = c(30, 90), "Esperanza de Vida") +
+  ggtitle("Esperanza de vida 2013")
+gmundo1990
+gmundo2013
+```
+
+<div class="nota">
+Pasos del mapa: `st_read()` → `ggplot(mundo) + geom_sf()` para verlo → `inner_join(mapa, datos, by = "col")`
+→ `ggplot(completo, aes(fill = valor)) + geom_sf()`. El CSV tiene dos filas de cabecera: por eso las columnas
+se llaman `X`, `X.1` y `Life.expectancy.at.birth..years.` y vienen como texto.
+</div>
+
+## F4. Ejercicio 4 - Faceteado en rejilla y en cinta {#secF4}
+
+#### 1. Histogramas de los tres ratios en una columna de paneles (`facet_grid`).
+
+```{r fig.height=3.6}
+outcome <- read.csv("outcome-of-care-measures.csv")
+outcomesel <- outcome[, c(11, 17, 23)]
+colnames(outcomesel) <- c("Heart Attack", "Heart Failure", "Pneumonia")
+molten <- melt(outcomesel, measure.vars = 1:3)
+s <- subset(molten, value != "Not Available" & value != "NaN")
+s$value <- as.numeric(s$value)
+ggplot(s, aes(x = value)) +
+  facet_grid(variable ~ .) +
+  geom_histogram() +
+  xlab("Ratio de muertes cada 30 días")
+```
+
+#### 2. Pacientes frente a mortalidad por tipo de hospital: unir tablas, puntos, recta de regresión, `facet_wrap`.
+
+```{r fig.width=7.5, fig.height=4.2, out.width="88%"}
+hospital <- read.csv("hospital-data.csv")
+outcome.hospital <- inner_join(outcome, hospital, by = "Provider.Number")
+outcome.hospital[, 11] <- as.numeric(outcome.hospital[, 11])
+outcome.hospital[, 15] <- as.numeric(outcome.hospital[, 15])
+outcome.hospital$Hospital.Ownership <- factor(outcome.hospital$Hospital.Ownership)
+p <- ggplot(outcome.hospital, aes(x = outcome.hospital[, 15], y = outcome.hospital[, 11]))
+p + geom_point() +
+  ggtitle("Ataques al corazón cada 30 días por tipo de hospital") +
+  xlab("Número de pacientes visitados") + ylab("Ratio de muertes cada 30 días") +
+  geom_smooth(method = "lm") +
+  facet_wrap(~ Hospital.Ownership)
+```
+
+## F5. Ejercicio 5 - Varios gráficos en una página {#secF5}
+
+#### Dispersión con densidades en los márgenes.
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3.3}
+set.seed(288)
+xvar <- c(rnorm(1500, mean = -1), rnorm(1500, mean = 1.5))
+yvar <- c(rnorm(1500, mean = 1), rnorm(1500, mean = 1.5))
+zvar <- as.factor(c(rep(1, 1500), rep(2, 1500)))
+xy <- data.frame(xvar, yvar, zvar)
+
+ggplot(xy, aes(xvar, yvar)) + geom_point() + geom_rug(col = "darkred", alpha = .1)   # rug plot
+
+scatter <- ggplot(xy, aes(x = xvar, y = yvar, colour = zvar)) + geom_point() +
+  scale_colour_manual(values = c("orange", "purple")) +
+  theme(legend.position = c(1, 1), legend.justification = c(1, 1))
+scatter
+```
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3.3}
+den1 <- ggplot(xy, aes(x = xvar, fill = zvar)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = c("orange", "purple")) +
+  theme(legend.position = "none", axis.title.x = element_blank(), axis.text.x = element_blank())
+den2 <- ggplot(xy, aes(x = yvar, fill = zvar)) +
+  geom_density(alpha = 0.5) +
+  scale_fill_manual(values = c("orange", "purple")) +
+  coord_flip() +
+  theme(legend.position = "none", axis.title.y = element_blank(), axis.text.y = element_blank())
+den1
+den2
+```
+
+```{r fig.width=6, fig.height=6, out.width="58%"}
+grid.newpage()
+pushViewport(viewport(layout = grid.layout(4, 4)))
+print(den1,    vp = viewport(layout.pos.row = 1,   layout.pos.col = 1:3))
+print(scatter, vp = viewport(layout.pos.row = 2:4, layout.pos.col = 1:3))
+print(den2,    vp = viewport(layout.pos.row = 2:4, layout.pos.col = 4))
+```
+
+```{r eval=FALSE}
+pdf("grafico_conjunto.pdf", height = 8, width = 8)   # guardar: repetir los 4 pasos de grid y cerrar
+grid.newpage(); pushViewport(viewport(layout = grid.layout(4, 4)))
+print(den1, vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
+print(scatter, vp = viewport(layout.pos.row = 2:4, layout.pos.col = 1:3))
+print(den2, vp = viewport(layout.pos.row = 2:4, layout.pos.col = 4))
+dev.off()
+
+# Alternativa con gridExtra (nullGrob() = hueco vacío arriba a la derecha):
+grid.arrange(den1, nullGrob(), scatter, den2, ncol = 2, widths = c(3, 1), heights = c(1, 3))
+```
+
+# G. Prácticas de plotly resueltas {#secG}
+
+```{r include=FALSE}
+knitr::opts_chunk$set(out.width = "100%")   # los gráficos de plotly a todo el ancho
+```
+
+## G1. Práctica 1 - Dispersión con número de solapamientos {#secG1}
+
+#### Puntos naranjas con transparencia 0.2, sin leyenda ni interacción; encima, puntos invisibles que al pasar el ratón dicen cuántos coches hay en ese punto.
+
+```{r}
+p <- plot_ly(mpg, x = ~cty, y = ~hwy)
+p1 <- p %>%
+  add_markers(alpha = 0.2, color = I("orange"), hoverinfo = "none", showlegend = FALSE)
+p1 %>%
+  group_by(cty, hwy) %>%
+  summarise(n = n()) %>%
+  add_markers(x = ~cty, y = ~hwy, alpha = 0,
+              text = ~paste("n=", n), hoverinfo = "text", showlegend = FALSE) %>%
+  layout(title = "Consumo en ciudad vs carretera")
+```
+
+## G2. Práctica 2 - Dumbbell y barra de rango {#secG2}
+
+#### 1. Dumbbell: media en ciudad (azul) y carretera (rojo) por modelo, unidas por un segmento gris, modelos ordenados.
+
+```{r fig.height=6.3}
+p <- mpg %>%
+  group_by(model) %>%
+  summarise(c = mean(cty), h = mean(hwy))
+p_ord <- p %>% mutate(model = fct_reorder(model, c))
+plt <- plot_ly(p_ord) %>%
+  add_segments(x = ~c, xend = ~h, y = ~model, yend = ~model,
+               color = I("grey"), showlegend = FALSE)
+plt <- plt %>%
+  add_markers(x = ~c, y = ~model, color = I("blue"), name = "mpg city") %>%
+  add_markers(x = ~h, y = ~model, color = I("red"), name = "mpg highway")
+plt %>% layout(xaxis = list(title = "Miles per gallon"))
+```
+
+#### 2. Acciones de Microsoft desde 2016 con `rangeslider()`.
+
+```{r fig.height=3.8}
+library(quantmod)
+msft <- getSymbols("MSFT", auto.assign = FALSE)
+dat <- as.data.frame(msft)
+dat$date <- index(msft)
+dat <- subset(dat, date >= "2016-01-01")
+names(dat) <- sub("^MSFT.", "", names(dat))
+p2 <- plot_ly(dat, x = ~date, y = ~Open, hoverinfo = "none") %>%
+  add_lines(line = list(width = 1)) %>%
+  layout(showlegend = FALSE, xaxis = list(title = "Día"), yaxis = list(title = "Precio"))
+p2 %>% rangeslider()
+```
+
+## G3. Práctica 3 - Mapa de España y coropleto {#secG3}
+
+#### 1. Mapa por provincias con el nombre al pasar el ratón por dentro (`hoveron = "fills"`).
+
+```{r fig.height=3.6}
+library(rnaturalearth)
+spain <- ne_states(country = "Spain", returnclass = "sf")
+plot_ly(spain, split = ~name_es, text = ~name_es, hoveron = "fills", hoverinfo = "text")
+```
+
+#### 2. Coropleto de sanciones: unir con `merge()` (mantiene el sf), color por sanciones, sin leyenda.
+
+```{r fig.height=3.6}
+datos <- read.csv2("personas_sancionados_dura.csv", encoding = "UTF-8")
+names(datos)[3] <- "provincia"
+spain$provincia <- spain$name_es
+setdiff(datos$provincia, spain$provincia)   # nombres que no casan (si sale alguno: arreglar con sub())
+completo <- merge(spain, datos, by = "provincia")
+completo$texto <- paste0(completo$provincia, ": ", completo$Sanciones, " sanciones")
+plot_ly(completo, split = ~provincia, color = ~Sanciones, text = ~texto,
+        hoveron = "fills", hoverinfo = "text") %>%
+  hide_legend() %>%
+  colorbar(title = "Sanciones")
+```
+
+#### BONUS: escala logarítmica para distinguir mejor los niveles.
+
+```{r fig.height=3.6}
+ticks <- c(10, 100, 1000, 10000, 100000)
+plot_ly(completo, split = ~provincia, color = ~log10(Sanciones), text = ~texto,
+        hoveron = "fills", hoverinfo = "text") %>%
+  hide_legend() %>%
+  colorbar(title = "Sanciones (log)", tickvals = log10(ticks),
+           ticktext = c("10", "100", "1k", "10k", "100k"))
+```
+
+<div class="nota">
+La plantilla del profesor arreglaba los nombres así: `spain$provincia <- sub("^Provincia de ", "", spain$name_es)`,
+`datos$provincia <- sub("Lleida", "Lérida", datos$provincia)`… y multiplicaba las sanciones por 1000 porque en su
+fichero venían en miles. Mira siempre `summary(datos)` y `setdiff()` antes de unir.
+</div>
+
+## G4. Práctica 4 - Varios gráficos y mapa con `subplot()` {#secG4}
+
+#### 8 barras horizontales (una por columna de `state.x77`) encima de un coropleto de densidad de población de EE. UU.
+
+```{r fig.height=6}
+g <- list(scope = "usa", projection = list(type = "albers usa"), lakecolor = toRGB("white"))
+density <- state.x77[, "Population"] / state.x77[, "Area"]
+map <- plot_geo() %>%
+  add_trace(z = ~density, text = state.name, span = I(0),
+            locations = state.abb, locationmode = "USA-states") %>%
+  layout(geo = g)
+vars <- colnames(state.x77)
+barcharts <- lapply(vars, function(var) {
+  plot_ly(x = state.x77[, var], y = state.name) %>%
+    add_bars(orientation = "h", name = var) %>%
+    layout(showlegend = FALSE, hovermode = "y", yaxis = list(showticklabels = FALSE))
+})
+subplot(subplot(barcharts, margin = 0.01), map,
+        nrows = 2, heights = c(0.3, 0.7), margin = 0.1) %>%
+  layout(legend = list(y = 1)) %>%
+  colorbar(y = 0.5)
+```
+
+## G5. Práctica 5 - Gráficos animados {#secG5}
+
+#### Preparación (plantilla): datos del Banco Mundial con WDI.
+
+```{r}
+library(WDI)
+indicators <- c("SP.POP.TOTL", "TM.VAL.MRCH.XD.WD", "TX.VAL.MRCH.XD.WD")
+countries <- WDI(country = "all", indicator = indicators, start = 1998, end = 2018, extra = TRUE)
+countries <- rename(countries, pop = SP.POP.TOTL, import = TM.VAL.MRCH.XD.WD,
+                    export = TX.VAL.MRCH.XD.WD)
+countries$lng <- as.numeric(as.character(countries$longitude))
+countries <- countries %>% filter(!is.na(lng))      # quita agregados (regiones, mundo)
+# En 2024 Afganistán y Pakistán pasaron a Oriente Medio: volver a las 7 regiones de siempre
+countries$region[countries$region == "Middle East, North Africa, Afghanistan & Pakistan"] <-
+  "Middle East & North Africa"
+countries$region[countries$country %in% c("Afghanistan", "Pakistan")] <- "South Asia"
+```
+
+#### 1. Dispersión estática de 2014: tamaño = población, color = región, país al pasar el ratón, transparencia 0.5, año de fondo (primero el texto, luego los puntos).
+
+```{r fig.height=4.3}
+countries %>%
+  filter(year == 2014) %>%
+  plot_ly(x = ~import, y = ~export, color = ~region, size = ~pop) %>%
+  add_text(x = 200, y = 500, text = ~year,
+           textfont = list(size = 100, color = toRGB("gray80")), showlegend = FALSE) %>%
+  add_markers(alpha = 0.5, text = ~country, hoverinfo = "text") %>%
+  layout(xaxis = list(range = c(0, 400)), yaxis = list(range = c(0, 1000)))
+```
+
+#### 2. Animado por año (desde 2005, aviso del profesor), año de fondo animado y texto de la barra personalizado.
+
+```{r fig.height=4.6}
+countries %>%
+  filter(year >= 2005) %>%
+  plot_ly(x = ~import, y = ~export, color = ~region, size = ~pop, frame = ~year) %>%
+  add_text(x = 200, y = 500, text = ~year,
+           textfont = list(size = 100, color = toRGB("gray80")),
+           showlegend = FALSE, hoverinfo = "none") %>%
+  add_markers(ids = ~country, alpha = 0.5, text = ~country, hoverinfo = "text") %>%
+  layout(xaxis = list(range = c(0, 400)), yaxis = list(range = c(0, 1000))) %>%
+  animation_button(label = "Reproducir") %>%
+  animation_slider(currentvalue = list(prefix = "Año: ", font = list(color = "steelblue")))
+```
+
+#### 3. Animación de líneas: importaciones de Europa y Asia Central que crecen año a año.
+
+```{r fig.height=4.6}
+prep <- countries %>%
+  filter(region == "Europe & Central Asia", year >= 2005) %>%
+  split(.$year) %>%                       # 1. una tabla por año
+  accumulate(~bind_rows(.x, .y)) %>%      # 2. cada fase acumula los años anteriores
+  set_names(2005:2018) %>%                # 3. nombre de cada fase
+  bind_rows(.id = "frame")                # 4. columna 'frame' con la fase
+prep %>%
+  plot_ly(x = ~year, y = ~import) %>%
+  add_lines(frame = ~frame, color = ~country)
+```
+
+<div class="nota">
+Los índices de comercio del Banco Mundial ahora están en base 2015 y solo desde 2005. Las figuras del enunciado
+(base 2000, desde 1998) se pueden reproducir con la versión de 2020 del archivo histórico (ver la entrega 5).
+</div>
+
+## G6. Práctica 6 - Filtros enlazados (crosstalk) {#secG6}
+
+#### Desplegable de ciudades, barra de ventas y casillas de año en columna (ancho 4), y gráfico de líneas sin leyenda (ancho 8) con el eje Y fijo.
+
+```{r fig.height=3.6}
+tx <- highlight_key(txhousing)
+widgets <- bscols(
+  widths = c(12, 12, 12),
+  filter_select("city", "Cities", tx, ~city),
+  filter_slider("sales", "Sales", tx, ~sales),
+  filter_checkbox("year", "Year", tx, ~year, inline = TRUE)
+)
+gl <- plot_ly(tx, x = ~date, y = ~median, showlegend = FALSE) %>%
+  add_lines(color = ~city) %>%
+  layout(yaxis = list(range = c(50000, 300000)))
+bscols(widths = c(4, 8), widgets, gl)
+```
+
+# H. Plantillas de otros gráficos {#secH}
+
+## H1. ggplot2
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3}
+# Serie temporal
+ggplot(economics, aes(x = date, y = unemploy)) + geom_line(colour = "steelblue") +
+  labs(title = "Desempleo en EE. UU.", x = "Fecha", y = "Desempleados (miles)")
+# Varias series con facetas y escala libre
+em <- melt(economics, id = "date")
+ggplot(em, aes(date, value)) + geom_line() + facet_grid(variable ~ ., scales = "free_y")
+```
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3}
+# Barras con valores calculados y etiquetas encima
+mpg %>% count(class) %>%
+  ggplot(aes(x = reorder(class, -n), y = n)) + geom_col(fill = "steelblue") +
+  geom_text(aes(label = n), vjust = -0.3) + xlab("Clase") + ylab("Coches")
+# Barras agrupadas (dodge) y al 100 % (fill)
+ggplot(mpg, aes(x = class, fill = drv)) + geom_bar(position = "dodge") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3}
+# Cajas con puntos con ruido encima
+ggplot(mpg, aes(x = factor(cyl), y = cty)) + geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.2, alpha = 0.3, colour = "darkred")
+# Violín con la media
+ggplot(mpg, aes(x = drv, y = hwy, fill = drv)) + geom_violin(alpha = 0.5) +
+  stat_summary(fun = mean, geom = "point", size = 3) + theme(legend.position = "none")
+```
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3}
+# Histograma por grupos y polígono de frecuencias
+ggplot(mpg, aes(cty, fill = drv)) +
+  geom_histogram(bins = 10, colour = "black", position = "identity", alpha = 0.5)
+ggplot(mpg, aes(cty, colour = drv)) + geom_freqpoly(bins = 10)
+```
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3}
+# Sobredibujado: densidad 2D y conteo por celdas
+df <- data.frame(x = rnorm(2000), y = rnorm(2000))
+ggplot(df, aes(x, y)) + geom_point(alpha = 1/5) + geom_density2d()
+ggplot(df, aes(x, y)) + stat_bin2d(bins = 25) + scale_fill_gradient(low = "white", high = "darkblue")
+```
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3}
+# Líneas de referencia y texto
+ggplot(mpg, aes(displ, hwy)) + geom_point() +
+  geom_hline(yintercept = mean(mpg$hwy), linetype = "dashed", colour = "red") +
+  geom_vline(xintercept = 4, colour = "blue") +
+  annotate("text", x = 6, y = 40, label = "media en rojo")
+# Tarta: barra apilada + coordenadas polares
+ggplot(mpg, aes(x = "", fill = drv)) + geom_bar(width = 1) + coord_polar(theta = "y") + theme_void()
+```
+
+```{r fig.show="hold", fig.align="default", out.width="49%", fig.width=4.6, fig.height=3}
+# Mapa de calor (geom_tile) con gradiente divergente
+corr <- melt(cor(mtcars[, 1:7]))
+ggplot(corr, aes(Var1, Var2, fill = value)) + geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", midpoint = 0) +
+  geom_text(aes(label = round(value, 1)), size = 2.5)
+# Medias con barras de error
+mpg %>% group_by(class) %>% summarise(m = mean(hwy), s = sd(hwy)) %>%
+  ggplot(aes(x = class, y = m)) + geom_point() +
+  geom_errorbar(aes(ymin = m - s, ymax = m + s), width = 0.2) + coord_flip()
+```
+
+```{r fig.width=7, fig.height=3.2, out.width="80%"}
+# Varios gráficos con gridExtra y facetas con una variable continua discretizada
+mpg$grupo <- cut_number(mpg$displ, n = 3)
+a <- ggplot(mpg, aes(cty, hwy)) + geom_point() + facet_wrap(~ grupo, nrow = 1)
+b <- ggplot(mpg, aes(hwy)) + geom_density(fill = "grey70")
+grid.arrange(a, b, layout_matrix = rbind(c(1, 1, 2)))
+```
+
+## H2. plotly
+
+```{r fig.height=2.9}
+# Histograma y barras con conteo calculado, uno al lado del otro
+p1 <- plot_ly(diamonds, x = ~cut) %>% add_histogram()
+p2 <- diamonds %>% count(cut) %>% plot_ly(x = ~cut, y = ~n) %>% add_bars()
+subplot(p1, p2) %>% hide_legend()
+```
+
+```{r fig.height=2.9}
+# Barras agrupadas por una segunda variable y cajas por grupo
+p1 <- plot_ly(diamonds, x = ~cut, color = ~clarity) %>% add_histogram() %>% layout(barmode = "group")
+p2 <- plot_ly(diamonds, y = ~price, x = ~cut, color = I("black"), alpha = 0.1) %>% add_boxplot()
+subplot(p1, p2) %>% hide_legend()
+```
+
+```{r fig.height=2.9}
+# Dispersión con color continuo y barra de color; recta de regresión
+plot_ly(mpg, x = ~displ, y = ~hwy) %>%
+  add_markers(color = ~cty, colors = c("yellow", "darkred"), text = ~model, hoverinfo = "text") %>%
+  add_lines(y = ~fitted(lm(hwy ~ displ)), color = I("black"), name = "lm", showlegend = FALSE) %>%
+  colorbar(title = "cty")
+```
+
+```{r fig.height=2.9}
+# Varias series de líneas con tipo de línea por grupo
+top5 <- txhousing %>% group_by(city) %>% summarise(m = mean(sales, na.rm = TRUE)) %>%
+  arrange(desc(m)) %>% top_n(5)
+tx5 <- semi_join(txhousing, top5, by = "city")
+plot_ly(tx5, x = ~date, y = ~median) %>% add_lines(linetype = ~city)
+```
+
+```{r fig.height=2.9}
+# Mapa de calor de correlaciones y densidad 2D
+corr <- cor(mtcars[, 1:7])
+p1 <- plot_ly(x = rownames(corr), y = colnames(corr), z = corr, colors = "RdBu") %>% add_heatmap()
+p2 <- plot_ly(diamonds, x = ~log(carat), y = ~log(price)) %>% add_histogram2d(nbinsx = 40, nbinsy = 40)
+subplot(p1, p2)
+```
+
+```{r fig.height=2.9}
+# Slopegraph: media en ciudad y carretera por fabricante
+mpg %>% group_by(manufacturer) %>% summarise(c = mean(cty), h = mean(hwy)) %>%
+  plot_ly() %>%
+  add_segments(x = 1, xend = 2, y = ~c, yend = ~h, color = I("gray70")) %>%
+  add_annotations(x = 2, y = ~h, text = ~manufacturer, xanchor = "left",
+                  showarrow = FALSE, font = list(size = 8)) %>%
+  layout(showlegend = FALSE,
+         xaxis = list(range = c(0.8, 2.6), tickvals = c(1, 2), ticktext = c("Ciudad", "Carretera")))
+```
+
+```{r fig.height=2.9}
+# Banda de confianza de una regresión (ribbon)
+m <- lm(mpg ~ wt, data = mtcars)
+pred <- predict(m, se.fit = TRUE)
+mtcars %>% mutate(fit = pred$fit, se = pred$se.fit) %>% arrange(wt) %>%
+  plot_ly(x = ~wt, showlegend = FALSE) %>%
+  add_ribbons(ymin = ~fit - 1.96 * se, ymax = ~fit + 1.96 * se, color = I("gray80")) %>%
+  add_markers(y = ~mpg, color = I("black")) %>%
+  add_lines(y = ~fit, color = I("steelblue"))
+```
+
+```{r fig.height=3.2}
+# Vistas enlazadas sin filtros: clic en una ciudad la resalta
+tx <- highlight_key(txhousing, ~city, group = "Ciudad")   # group = nombre que sale en el buscador
+plot_ly(tx, color = I("black")) %>% group_by(city) %>%
+  add_lines(x = ~date, y = ~median) %>%
+  highlight(on = "plotly_click", selectize = TRUE, dynamic = TRUE, persistent = TRUE)
+```
+
+```{r fig.height=3.2}
+# ggplot convertido en interactivo (tooltip = qué se ve al pasar el ratón)
+g <- ggplot(mpg, aes(displ, hwy, colour = class)) + geom_point() +
+  labs(x = "Cilindrada", y = "mpg carretera", colour = "Clase")
+ggplotly(g, tooltip = c("x", "y", "colour"))
+```
+
+```{r eval=FALSE}
+# Gráfico 3D (se gira con el ratón)
+plot_ly(mpg, x = ~cty, y = ~hwy, z = ~cyl) %>% add_markers(color = ~cyl) %>%
+  layout(scene = list(xaxis = list(title = "Ciudad"), yaxis = list(title = "Carretera"),
+                      zaxis = list(title = "Cilindros")))
+```

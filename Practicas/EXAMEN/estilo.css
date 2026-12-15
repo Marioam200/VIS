@@ -1,0 +1,38 @@
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.35; color: #111; }
+.main-container { max-width: 1000px; }
+h1.title { font-size: 19pt; margin-top: 4px; margin-bottom: 2px; }
+h4.author, h4.date { font-size: 10pt; margin: 2px 0; color: #444; }
+h1 { font-size: 16pt; border-bottom: 2px solid #333; padding-bottom: 3px; margin-top: 4px; }
+h2 { font-size: 12.5pt; background: #e9eef5; padding: 3px 6px; margin-top: 14px; margin-bottom: 6px; }
+h3 { font-size: 11pt; margin-top: 10px; margin-bottom: 4px; }
+.section.level4 > h4 { font-size: 10.3pt; font-weight: bold; margin: 9px 0 4px; line-height: 1.3; }
+p { margin: 3px 0 6px; }
+ul, ol { margin-bottom: 6px; padding-left: 22px; }
+li { margin: 1px 0; }
+pre, code { font-family: Consolas, "Courier New", monospace; }
+pre { font-size: 8.4pt; line-height: 1.25; padding: 5px 7px; margin: 3px 0 7px; background: #f6f6f6;
+      border: 1px solid #d5d5d5; border-radius: 2px; white-space: pre-wrap; word-break: normal; }
+pre code { white-space: pre-wrap; }
+pre:not(.sourceCode) { background: #fff; border-style: dashed; color: #333; }
+table { font-size: 8.8pt; border-collapse: collapse; width: 100%; margin: 5px 0 10px; }
+th, td { border: 1px solid #b9b9b9; padding: 2px 5px !important; vertical-align: top; }
+th { background: #e4e4e4; }
+td code, li code, p code { font-size: 8.3pt; background: #f3f3f3; color: #8a1010; padding: 0 2px; white-space: pre-wrap; }
+.nota { border-left: 4px solid #e0a100; background: #fff8e1; padding: 3px 8px; margin: 5px 0 8px; font-size: 9.4pt; }
+.clave { border-left: 4px solid #2b6cb0; background: #ebf4ff; padding: 3px 8px; margin: 5px 0 8px; font-size: 9.4pt; }
+.figure, .html-widget { margin: 2px auto 10px; }
+img { max-width: 100%; }
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -3em; padding-left: 3em; }
+.container-fluid.crosstalk-bscols { margin-left: 0 !important; margin-right: 0 !important; }
+.section.level1 { break-before: page; }
+.section.level1.sinsalto { break-before: auto; }
+h1, h2, h3, h4 { break-after: avoid; break-inside: avoid; }
+thead { display: table-header-group; }
+table { break-inside: auto; }
+pre, tr, img, .html-widget, .figure, .nota, .clave, .crosstalk-bscols { break-inside: avoid; }
+.dos { display: flex; gap: 10px; }
+.dos > div { flex: 1; min-width: 0; }
+.atajos td:first-child { width: 120px; }
+.indice td:last-child { text-align: right; width: 48px; }
+.pag { display: inline-block; min-width: 24px; text-align: right; }

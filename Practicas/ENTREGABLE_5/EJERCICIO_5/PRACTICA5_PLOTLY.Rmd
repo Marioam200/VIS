@@ -1,0 +1,145 @@
+---
+title: "Práctica 5 con Plotly - Gráficos animados"
+author: "Mario Álvarez Martínez"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+---
+```{r setup, include=FALSE}
+library(plotly)
+library(dplyr)
+library(purrr)
+library(WDI)
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.width = 8.2, fig.height = 4.9)
+```
+
+## Preparación de los datos
+
+```{r}
+birth <- "SP.DYN.CBRT.IN"
+infmort <- "SP.DYN.IMRT.IN"
+net <- "IT.NET.USER.ZS"
+lifeexp <- "SP.DYN.LE00.IN"
+forest <- "AG.LND.FRST.ZS"
+mobile <- "IT.CEL.SETS.P2"
+pop <- "SP.POP.TOTL"
+tour <- "ST.INT.RCPT.CD"
+import <- "TM.VAL.MRCH.XD.WD"
+export <- "TX.VAL.MRCH.XD.WD"
+
+indicators <- c(birth, infmort, net, lifeexp, forest,
+                mobile, pop, tour, import, export)
+
+countries <- WDI(country = "all", indicator = indicators,
+                 start = 1998, end = 2018, extra = TRUE)
+
+countries <- rename(countries, birth = SP.DYN.CBRT.IN,
+                    infmort = SP.DYN.IMRT.IN, net = IT.NET.USER.ZS,
+                    lifeexp = SP.DYN.LE00.IN, forest = AG.LND.FRST.ZS,
+                    mobile = IT.CEL.SETS.P2, pop = SP.POP.TOTL,
+                    tour = ST.INT.RCPT.CD, import = TM.VAL.MRCH.XD.WD,
+                    export = TX.VAL.MRCH.XD.WD)
+
+countries$lng <- as.numeric(as.character(countries$longitude))
+countries$lat <- as.numeric(as.character(countries$latitude))
+countries$import <- as.numeric(as.character(countries$import))
+countries$export <- as.numeric(as.character(countries$export))
+
+countries <- countries %>%
+  filter(!is.na(lng))
+```
+
+Ahora el Banco Mundial da los índices de importación y exportación en base 2015 y solo desde 2005, por eso
+las gráficas no salían como las del enunciado, que están en base 2000. Se usan los índices y la población de
+la versión de diciembre de 2020 del archivo histórico de los WDI, y se dejan las regiones como estaban antes
+de 2024 (ahora Afganistán y Pakistán van con Oriente Medio).
+
+```{r}
+archivo <- function(serie) {
+  url <- paste0("https://api.worldbank.org/v2/sources/57/country/all/series/", serie,
+                "/version/202012/time/all?format=json&per_page=20000")
+  d <- jsonlite::fromJSON(url)$source$data
+  data.frame(iso3c = sapply(d$variable, function(v) v$id[1]),
+             year = as.integer(sapply(d$variable, function(v) v$value[2])),
+             valor = d$value)
+}
+
+countries$region[countries$region == "Middle East, North Africa, Afghanistan & Pakistan"] <- "Middle East & North Africa"
+countries$region[countries$country %in% c("Afghanistan", "Pakistan")] <- "South Asia"
+
+actuales <- countries
+
+countries <- countries %>%
+  select(-import, -export, -pop) %>%
+  left_join(rename(archivo(import), import = valor), by = c("iso3c", "year")) %>%
+  left_join(rename(archivo(export), export = valor), by = c("iso3c", "year")) %>%
+  left_join(rename(archivo(pop), pop = valor), by = c("iso3c", "year"))
+```
+
+## Ejercicio 1 - Gráfico estático base
+
+```{r}
+p <- countries %>%
+  filter(year == 2014) %>%
+  plot_ly(x = ~import, y = ~export, color = ~region, size = ~pop) %>%
+  add_text(x = 830, y = 6000, text = ~year,
+           textfont = list(size = 150, color = toRGB("gray80")),
+           showlegend = FALSE) %>%
+  add_markers(alpha = 0.5, text = ~country, hoverinfo = "text")
+p
+```
+
+## Ejercicio 2 - Gráfico animado
+
+```{r}
+p2 <- countries %>%
+  plot_ly(x = ~import, y = ~export, color = ~region, size = ~pop, frame = ~year) %>%
+  add_text(x = 800, y = 6000, text = ~year,
+           textfont = list(size = 150, color = toRGB("gray80")),
+           showlegend = FALSE, hoverinfo = "none") %>%
+  add_markers(ids = ~country, alpha = 0.5, text = ~country, hoverinfo = "text")
+p2
+```
+
+```{r}
+p2 %>%
+  animation_button(label = "Reproducir") %>%
+  animation_slider(currentvalue = list(prefix = "Año: ", font = list(color = "steelblue")))
+```
+
+## Ejercicio 3 - Animación de líneas
+
+```{r}
+prep <- countries %>% filter(region == "Europe & Central Asia") %>% split(.$year) %>% accumulate(~bind_rows(.x,.y)) %>% set_names(1998:2018) %>% bind_rows(.id="frame")
+
+prep %>%
+  plot_ly(x = ~year, y = ~import) %>%
+  add_lines(frame = ~frame, color = ~country)
+```
+
+## Con los datos actuales (a partir de 2005)
+
+Con los datos que se descargan ahora hay que filtrar a partir de 2005, porque los años anteriores no tienen
+datos y los puntos desaparecen.
+
+```{r}
+actuales %>%
+  filter(year >= 2005) %>%
+  plot_ly(x = ~import, y = ~export, color = ~region, size = ~pop, frame = ~year) %>%
+  add_text(x = 200, y = 500, text = ~year,
+           textfont = list(size = 150, color = toRGB("gray80")),
+           showlegend = FALSE, hoverinfo = "none") %>%
+  add_markers(ids = ~country, alpha = 0.5, text = ~country, hoverinfo = "text") %>%
+  layout(xaxis = list(range = c(0, 400)),
+         yaxis = list(range = c(0, 1000))) %>%
+  animation_button(label = "Reproducir") %>%
+  animation_slider(currentvalue = list(prefix = "Año: ", font = list(color = "steelblue")))
+```
+
+```{r}
+prep2 <- actuales %>% filter(region == "Europe & Central Asia", year >= 2005) %>% split(.$year) %>% accumulate(~bind_rows(.x,.y)) %>% set_names(2005:2018) %>% bind_rows(.id="frame")
+
+prep2 %>%
+  plot_ly(x = ~year, y = ~import) %>%
+  add_lines(frame = ~frame, color = ~country)
+```

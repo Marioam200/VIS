@@ -1,0 +1,38 @@
+---
+title: "Práctica 6 con Plotly - Lincado de vistas"
+author: "Mario Álvarez Martínez"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+---
+```{r setup, include=FALSE}
+library(plotly)
+library(dplyr)
+library(crosstalk)
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+```
+
+## Ejercicio 6 - Lincado de vistas
+
+```{r}
+tx <- highlight_key(txhousing)
+```
+
+```{r}
+widgets <- bscols(
+  widths = c(12, 12, 12),
+  filter_select("city", "Cities", tx, ~city),
+  filter_slider("sales", "Sales", tx, ~sales),
+  filter_checkbox("year", "Year", tx, ~year, inline = TRUE)
+)
+```
+
+```{r}
+gl <- plot_ly(tx, x = ~date, y = ~median, showlegend = FALSE) %>%
+  add_lines(color = ~city) %>%
+  layout(yaxis = list(range = c(50000, 300000)))
+```
+
+```{r}
+bscols(widths = c(4, 8), widgets, gl)
+```
