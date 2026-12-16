@@ -1,0 +1,1576 @@
+---
+title: "Apuntes para el test de teoría · Bloque 3"
+author: "Visualización · Grado en Ciencia de Datos (UPV) · Temas 1-4, ggplot2 y plotly"
+date: "Curso 2026-27"
+output:
+  html_document:
+    css: estilo.css
+    highlight: tango
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, echo = FALSE,
+                      fig.width = 7, fig.height = 2.4, dpi = 110,
+                      out.width = "100%", fig.align = "center")
+library(ggplot2)
+library(gridExtra)
+library(nlme)
+theme_set(theme_grey(base_size = 9))
+```
+
+# Cómo usar estos apuntes {.sinsalto}
+
+<div class="clave">
+**El examen:** tipo test, cuenta un **10 %** de la asignatura y, según la presentación del curso, **no es recuperable**
+(solo se recuperan el portafolio y el trabajo). Entra la teoría del bloque 3 de Carlos Monserrat:
+los temas 1 a 4 y las diapositivas de ggplot2 y de plotly.
+
+**Cómo estudiarlo en una tarde:**
+
+1. Lee la página **0. Lo imprescindible**: es lo que más probablemente caerá.
+2. Repasa cada tema. Las **cajas azules** resumen lo esencial y las **rojas** avisan de confusiones típicas.
+3. Haz el **autotest** (75 preguntas) sin mirar y corrígelo con las soluciones. Repasa lo que falles.
+4. Lee la sección **7. Trampas** justo antes del examen.
+</div>
+
+<table class="indice">
+<tr><th>Sección</th><th>Contenido</th><th>Pág.</th></tr>
+<tr><td>0</td><td>Lo imprescindible en una página</td><td><span class="pag" data-sec="S0"></span></td></tr>
+<tr><td>1</td><td>Tema 1 · Creación de «buenos gráficos» (percepción, color, Gestalt, Cleveland y McGill, canales, honestidad)</td><td><span class="pag" data-sec="S1"></span></td></tr>
+<tr><td>2</td><td>Tema 2 · Las 7 fases de la visualización (ejemplo de los códigos postales, principios)</td><td><span class="pag" data-sec="S2"></span></td></tr>
+<tr><td>3</td><td>Tema 3 · Casos de estudio (dos ejes Y, la diapositiva de Yahoo, las tartas)</td><td><span class="pag" data-sec="S3"></span></td></tr>
+<tr><td>4</td><td>Tema 4 · Tipos y modos de visualización (razonamiento, decisiones, qué gráfico usar, grandes dimensiones, grafos, diseño de sistemas)</td><td><span class="pag" data-sec="S4"></span></td></tr>
+<tr><td>5</td><td>ggplot2 (teoría y los cuatro «TEST AULA» resueltos)</td><td><span class="pag" data-sec="S5"></span></td></tr>
+<tr><td>6</td><td>plotly (teoría)</td><td><span class="pag" data-sec="S6"></span></td></tr>
+<tr><td>7</td><td>Trampas y confusiones típicas</td><td><span class="pag" data-sec="S7"></span></td></tr>
+<tr><td>8</td><td>Autotest (75 preguntas)</td><td><span class="pag" data-sec="S8"></span></td></tr>
+<tr><td>9</td><td>Soluciones del autotest, con el porqué</td><td><span class="pag" data-sec="S9"></span></td></tr>
+</table>
+
+<div class="nota">
+Todo sale de las diapositivas de la asignatura. Cuando algo no está en ellas (un autor, un nombre), se indica
+«fuera de las diapositivas». Si una diapositiva dice algo que la versión actual de R ya no cumple, el test se responde
+**según la diapositiva**, y aquí se avisa.
+</div>
+
+# 0. Lo imprescindible en una página
+
+<div class="columnas imprescindible">
+
+### Tema 1 · Buenos gráficos
+
+- **Anscombe**: 4 conjuntos de 11 observaciones con casi la misma media, varianza y correlación (0,81), pero muy distintos al dibujarlos → **hay que mirar los datos**.
+- Una mala gráfica tiene problemas **estéticos, de contenido o perceptuales**.
+- **Tufte (1983)**: maximizar el **ratio datos-tinta** y evitar el **chartjunk**. Pero el chartjunk «no está desprovisto de mérito»: *Monstrous costs* y Minard son fáciles de recordar.
+- El ojo se basa más en la **luminosidad** que en el color.
+- **Color**: RGB (aditivo, pantallas), CMY/CMYK (sustractivo, reflexión), perceptuales HSB/HSV/HLS (cónicos), **uniformes** CIELAB/L\*a\*b\*, Hunter Lab, u'v', CIELUV (distancia ∝ diferencia percibida).
+- **Paletas**: secuencial, divergente (desde un punto medio) y categórica.
+- **Destacar**: el **color** destaca más que la forma; la búsqueda **multicanal** es lenta.
+- **Gestalt**: proximidad, similitud, conexión, continuidad, cierre, figura y fondo, destino común.
+- **Cleveland y McGill**: precisión **posición > longitud > ángulo > área**. Los ángulos agudos se infravaloran y los obtusos se sobrestiman; el 3D se lee mal.
+- **Canales** (cuantitativas): posición, longitud, ángulo, inclinación, área, volumen, densidad, saturación, color. **Nominales**: posición, color, textura…
+- La línea base en 0 **no siempre** aporta más; lo obligatorio es **ser honesto**.
+
+### Tema 2 · Las 7 fases
+
+- **Adquisición → Formateado → Filtrado → Minado → Representación → Refinado → Interacción**.
+- No siempre se usan todas («a veces cuatro de las siete») y se itera hacia atrás.
+- Toda visualización empieza con **una pregunta concreta**. Preguntas erróneas: «quiero saber qué hay ahí», «quiero saber qué significa».
+- **Juego del teléfono**: personas distintas resuelven partes aisladas del problema.
+- Principios: **requisitos únicos, simplifica, conoce a la audiencia**.
+
+### Tema 3 · Casos de estudio
+
+- **Dos ejes Y**: reescalando se muestra lo que uno quiere; pueden sugerir correlaciones espurias (piratas y calentamiento). Solución: indexar ambas series y mostrar la diferencia.
+- **Yahoo**: redibujar como dispersión de empleados frente a ingresos, coloreada por Mayer y con una línea que une los años.
+- **Tartas**: se leen mal; usar barras facetadas o una barra apilada por distribución.
+
+### Tema 4 · Tipos y modos
+
+- Buen gráfico = **contenido, contexto, construcción y diseño**.
+- Razonamiento **deductivo, inductivo y abductivo** (el bebé llora → tiene hambre).
+- Visualización **matemática, científica** (basada en coordenadas) y **de información** (abstracta).
+- Modos: **interactivo, storytelling y presentación**.
+- **Barras**: posición y longitud. **Líneas**: posición, no longitud. **Dispersión**: posición y clusters. **Tabla**: solo posición.
+- Grandes dimensiones: SPLOM, **coordenadas paralelas** (α-blending), **mosaico** (tablas de contingencia), barras apiladas, ThemeRiver (centrado en la media), tartas.
+- **Treemap**: área = cantidad, color = categoría, sombreado = jerarquía. **MDS** preserva distancias (función de estrés). La coropleta es más útil que el cartograma.
+- **Mantra de Shneiderman**: visión general → zoom y filtrado → detalles bajo demanda.
+
+### ggplot2
+
+- Gramática de los gráficos de **Wilkinson**, implementada por **Wickham**. Es el tercer sistema de R, tras **base** y **lattice**.
+- Un gráfico = datos + `aes()` + **geom** + **stat** + coordenadas + escalas + facetas + tema.
+- Constante **fuera** de `aes()`. `aes(colour = "blue")` da puntos rojizos con una leyenda «blue».
+- `position`: stack (por defecto), dodge, fill, identity.
+- Facetas: `scales = "fixed"` compara de forma absoluta; `"free"`, de forma relativa.
+- Escalado en 3 fases: **transformación, entrenamiento, mapeado**. `limits` descarta datos (**no es zoom**).
+- Las coordenadas actúan **sobre los ejes, después de las stats**.
+
+### plotly
+
+- `plot_ly()` o `ggplotly()`. `color = I("red")` fija un color; `colors` es la paleta.
+- `add_lines` ordena por x; `add_paths` no; `add_segments` une (x, y)-(xend, yend).
+- `add_histogram` calcula los bins; con `add_bars` los calcula el usuario.
+- Animación: `frame` (fotograma) e `ids` (transición suave). Para las líneas, acumular fotogramas.
+- **Highlight** atenúa y añade una capa; **filtro** (crosstalk) elimina marcas y reajusta los ejes.
+- plotly trabaja **en el cliente**; en el servidor se combina con **shiny**.
+
+</div>
+
+# 1. Tema 1 · Creación de «buenos gráficos»
+
+<div class="clave">
+Objetivo: crear gráficos de calidad (construcción, percepción e interpretación) y ser honesto con uno mismo, con la
+información y con la audiencia. La visualización sirve para **explorar, comprender y explicar**. No hay reglas estrictas,
+solo recomendaciones: importa **qué** se muestra, **cómo** se muestra y **a quién** (expertos, colegas, estudiantes…).
+</div>
+
+Índice del tema: 1) ¿Por qué mirar los datos? 2) ¿Qué hace mala una mala gráfica? 3) Percepción y visualización.
+4) Tareas visuales y decodificación. 5) Canales. 6) Honestidad y buen juicio. 7) Pensar claramente los gráficos.
+
+<p class="peq">(Fuera de las diapositivas: el tema sigue el capítulo 1 del libro de Kieran Healy, <em>Data Visualization: A Practical Introduction</em>.)</p>
+
+## 1.1 ¿Por qué mirar los datos? El cuarteto de Anscombe
+
+```{r anscombe, fig.height = 1.75}
+a <- do.call(rbind, lapply(1:4, function(i)
+  data.frame(conjunto = paste("Conjunto", i), x = anscombe[[paste0("x", i)]], y = anscombe[[paste0("y", i)]])))
+ggplot(a, aes(x, y)) + geom_point(size = 1.2) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 0.5, fullrange = TRUE) +
+  facet_wrap(~ conjunto, nrow = 1) + labs(x = NULL, y = NULL)
+```
+
+- **11 observaciones** de **2 variables** (x, y) en cada conjunto; **media y varianza prácticamente idénticas** y
+  **correlación 0,81** en los cuatro.
+- Al dibujarlos son completamente distintos: una nube lineal, una curva, una recta con un atípico y una vertical con un punto extremo.
+- **Lección**: los estadísticos resumen no bastan; siempre hay que mirar los datos.
+
+## 1.2 ¿Qué hace mala una mala gráfica?
+
+| Tipo de problema | Qué es | Ejemplos de las diapositivas |
+|---|---|---|
+| **Estético** | Mal gusto o decoración que estorba: barras ilegibles, etiquetas duplicadas, sombras inútiles, **3D innecesario**, sobrecarga estética | Barras 3D recargadas; *Monstrous costs* |
+| **De contenido** | Bien diseñado y con aspecto serio, pero muestra mal la información; puede confundir con buena o mala intención | Gráfico del New York Times sobre la democracia |
+| **Perceptual** | La lectura depende de cómo percibimos formas y relaciones: **áreas para representar longitudes**, **3D** | Barras 3D de Excel (A–D = 1–4), barras apiladas, dos curvas paralelas |
+
+### Estética: Tufte, Minard y el *chartjunk*
+
+**Edward R. Tufte, *The Visual Display of Quantitative Information* (1983).** Un gráfico:
+
+- es una presentación bien diseñada de datos interesantes;
+- comunica ideas complejas con **claridad, precisión y eficiencia**;
+- da el mayor número de ideas en el menor tiempo, en el menor espacio y con la **mínima tinta**;
+- es casi siempre **multivariable**;
+- debe **decir la verdad** sobre los datos.
+
+Guías de Tufte: formato y diseño adecuados; usar números, palabras y dibujos de forma coordinada; complejidad asequible;
+evitar las decoraciones sin contenido (*chartjunk*, «gráficos basura»). **En resumen: maximizar el ratio datos-tinta.**
+
+Qué se puede hacer: elegir una letra más sencilla; quitar colores y fondos «extraños»; simplificar, atenuar o borrar
+líneas guía, marcas de ejes y leyendas. «Simplificar, simplificar, simplificar».
+
+<div class="trampa">
+**Pero la regla no siempre es aplicable.** Los gráficos tienen que llamar la atención: etiquetas, líneas guía y algún adorno
+superfluo pueden ayudar. **El chartjunk no está desprovisto de mérito.**
+
+- **Mapa de Minard** (campaña de Napoleón en Rusia). Variables: **tamaño del ejército, posición (x, y), dirección del movimiento y temperatura**.
+- ***Monstrous costs*** (un monstruo que «devora» el gasto electoral; su autor, Nigel Holmes, no se nombra en las diapositivas).
+- **Similitud** entre los dos: son **fáciles de recordar**, quizá porque son muy distintos a lo habitual.
+- **Diferencia**: el de **Minard está repleto de información**.
+- Explicar cómo construir uno u otro es igual de complicado.
+</div>
+
+### Contenido: el gráfico de la democracia (New York Times)
+
+El gráfico mostraba «porcentaje de gente que dice que es *esencial* vivir en democracia» por **década de nacimiento**,
+en seis países. Las líneas caían en picado. Los problemas:
+
+1. Las líneas **no son tendencias desde los años 30**: son personas nacidas en décadas distintas **encuestadas en el mismo momento**.
+2. La respuesta era una **escala del 1 al 10**, y el gráfico solo mostraba el **10 frente al resto**.
+
+El redibujo de Erik Voeten (media de la escala 1–10) muestra un descenso mucho más suave. **La diferencia está en lo que
+se muestra, no en cómo se muestra**. El primero enseña la tendencia a contestar el valor máximo; el segundo, la tendencia
+de las respuestas. Y el segundo **no habría dado un titular** en el New York Times.
+
+### Percepción
+
+- Usar **áreas para representar longitudes** confunde la comparación; el **3D** dificulta leer valores y diferencias.
+- Aun con números sensatos, presentación seria y sin adornos, la interpretabilidad varía. Ejemplos:
+  - en las **barras apiladas** cuesta comparar los segmentos intermedios;
+  - entre **dos curvas** la distancia vertical es constante, pero parece menor donde las curvas son empinadas.
+- **Estos problemas no se arreglan con buen gusto ni con el ratio datos-tinta**: hay que saber cómo funciona la percepción.
+
+## 1.3 Percepción y visualización
+
+Se estudian tres cosas: ejes, contrastes y colores; elementos destacados; relaciones entre elementos (reglas de la Gestalt).
+
+- Mirar un gráfico es mirar **líneas, formas y colores**. El sistema visual se basa **más en la diferencia de luminosidad que en el color**.
+- La percepción del color es subjetiva, así que se crearon **espacios de color** para representarlo de forma objetiva:
+
+| Espacio | Idea | Detalles |
+|---|---|---|
+| **RGB** (triestímulo) | El ojo actúa como si tuviera tres detectores: rojo, verde y azul | Sistema ortonormal (X rojo, Y verde, Z azul). **Aditivo**. Lo usan **proyectores y monitores** |
+| **CMY / CMYK** | **Sustractivo**: se basa en la **reflexión**, no en la emisión de luz | Colores secundarios: cian, magenta y amarillo. **Cian absorbe el rojo, magenta el verde y amarillo el azul** |
+| **Perceptuales** | Parámetros perceptuales: tono (*hue*), brillo o intensidad, saturación o pureza | **HSB, HSV, HLS**. Parámetros bastante independientes; forman **espacios cónicos** |
+| **Uniformes** | La diferencia percibida entre dos colores es **proporcional a su distancia euclídea** | **Lab o Hunter Lab, CIELAB (L\*a\*b\*), UCS (u'v'), L\*u\*v\* (CIELUV)**. Los mapas de color de los paquetes intentan emularlos |
+
+**Paletas:** **secuenciales** (valores ordenados de menos a más), **divergentes** (a partir de un punto medio) y **categóricas**
+(valores sin orden). El color permite destacar elementos con facilidad. Hay que **evitar problemas de daltonismo**.
+
+### Destacar (*pop-out*)
+
+- Distintos canales (forma, color, posición…) permiten destacar unos datos.
+- Si color y forma son canales distintos:
+  - **destacar por color es más potente que por forma**;
+  - al aumentar el número de elementos, la dificultad de la búsqueda **crece mucho más rápido en el canal de forma** que en el de color;
+  - las **búsquedas multicanal** (color y forma a la vez) con muchas observaciones pueden ser **muy lentas**;
+  - pasa lo mismo con tamaño, ángulo, longitud, movimiento…
+- Añadir canales **satura rápidamente** al observador: hay que pensar bien cómo usarlos.
+
+### Relaciones: reglas de la Gestalt
+
+Con dos nubes de puntos, una totalmente aleatoria y otra aleatoria con restricciones de distancia, la gente ve **más
+estructura en la totalmente aleatoria**. **Buscamos estructuras todo el tiempo, incluso en valores aleatorios.**
+Tendemos a agrupar lo que puede tratarse como una misma cosa:
+
+| Regla | Se perciben relacionados o como una unidad… |
+|---|---|
+| **Proximidad** | los elementos más **próximos** |
+| **Similitud** | los elementos más **parecidos** (color, forma) |
+| **Conexión** | los elementos **conectados** (por una línea, por ejemplo) |
+| **Continuidad** | los elementos **parcialmente ocultos**, que se completan mentalmente con formas conocidas |
+| **Cierre** | los elementos **incompletos**, que se perciben como completos |
+| **Figura y fondo** | los elementos visuales se asumen **estructurados en capas** |
+| **Destino común** | los elementos que **comparten dirección** |
+
+## 1.4 Tareas visuales: el experimento de Cleveland y McGill
+
+- El sistema visual y la tendencia a inferir relaciones son la base de la interpretación. Hacen falta **percepción e
+  interpretación**, e incluso un usuario bien informado puede malinterpretar un gráfico.
+- **Experimento de W. S. Cleveland y R. McGill**: para cada tipo de gráfico se pedía marcar **qué segmento era el más
+  pequeño** y **estimar su porcentaje respecto del más grande**. Se compararon posición, longitud, ángulo, área circular y área rectangular.
+
+<div class="clave">
+**Resultado: los errores empeoran en este orden: posición → longitud → ángulo → área.**
+
+- Se juzgan mejor las **posiciones relativas alineadas sobre un eje común** (la altura de una barra, la posición de un punto).
+- Si las longitudes **no están sobre el mismo eje**, cuesta más, pero los resultados aún son aceptables.
+- **Ángulos**: los **agudos se infravaloran** y los **obtusos se sobrestiman**.
+- Las **áreas se interpretan muy mal**.
+- Las inclinaciones se leen mal, y por eso los **gráficos 3D se interpretan muy mal**.
+</div>
+
+## 1.5 Canales para representar información
+
+Reglas:
+
+1. El canal (*mapping*) debe poder representar el tipo de información.
+2. Hay que saber **cómo de efectivo** es el canal para esa información.
+3. El gráfico depende también de los detalles perceptuales de cómo se implementa.
+4. **Los canales no son tipos de gráficos.**
+
+**Efectividad** (figura de la diapositiva 59, de más a menos):
+
+- **Variables numéricas**: posición en escala común → posición en escala no alineada → longitud → inclinación o ángulo →
+  área → profundidad (3D) → luminosidad → saturación → curvatura → volumen.
+- **Variables categóricas**: posición en el espacio → tono de color → movimiento → forma.
+
+<div class="junto">
+
+**Tabla de canales por tipo de variable** (diapositiva 60, de más a menos efectivo):
+
+| Tipo de variable | Canales, de más a menos efectivo |
+|---|---|
+| **Cuantitativos** | **Posición** → **Longitud** → Ángulo → Inclinación → Área → Volumen → Densidad → Saturación → **Color** |
+| **Ordinales** | **Posición** → Densidad → Saturación → Color → Textura → Conexión → Contenido → Longitud → Ángulo → Inclinación → Área → Volumen |
+| **Nominales** | **Posición** → **Color** → Textura → Conexión → Contenido → Densidad → Saturación → **Forma** → Longitud → Ángulo → Inclinación → Área → Volumen |
+
+<div class="trampa">
+La **posición** es la mejor en los tres tipos. El **color (tono)** es el **último** en cuantitativas y el **segundo** en nominales.
+La **longitud** es la segunda en cuantitativas y de las últimas en nominales.
+</div>
+
+</div>
+
+## 1.6 Honestidad y buen juicio
+
+- **Esperanza de vida en 2007 por continente**, dibujada de dos formas: barras desde 0, o puntos con el eje ajustado al rango.
+- Las **etiquetas de los ejes** guían al lector, y se espera que las lea todas.
+- **Un gráfico con la línea base en 0 no tiene por qué aportar más información** que uno ajustado al rango de los valores.
+- Lo que hay que ser **siempre** es **honesto**: no ajustar el gráfico a tus objetivos, sino dejar que hable por sí mismo.
+- **Malos gráficos** de las diapositivas:
+  - *Massive increase in home price*: eje Y truncado, y una diferencia mínima entre 1998 y 1999 parece enorme;
+  - *If Bush tax cuts expire* (Fox): el eje no empieza en 0, y pasar del 35 % al 39,6 % parece multiplicarse;
+  - la PAU en la Comunitat Valenciana: barras del % de aprobados con el eje truncado (96 % frente a 98 % parece enorme) y la nota en otra escala;
+  - y otros, como un semicírculo electoral o una encuesta sobre pizza.
+
+## 1.7 Pensar claramente los gráficos
+
+- El objetivo es dibujar gráficos **efectivos**, de forma **honesta** y **reproducible**.
+- Los ajustes por defecto y las reglas generales tienen un **poder limitado** para evitar que hagas algo incorrecto.
+- Un gráfico exige muchas decisiones a distintos niveles: tipo de gráfico, letra, escalas, título, etiquetas, formas, leyenda, colores…
+
+# 2. Tema 2 · Las 7 fases de la visualización
+
+<div class="clave">
+**Adquisición → Formateado → Filtrado → Minado → Representación → Refinado → Interacción.**
+El proceso empieza con un conjunto de valores y **una pregunta**. No siempre se recorren las siete («a veces serán
+cuatro de las siete, y en otras ocasiones todas ellas») y las decisiones tardías obligan a volver a etapas anteriores.
+</div>
+
+<p class="peq">(Fuera de las diapositivas: las siete fases y el ejemplo de los códigos postales son de Ben Fry, <em>Visualizing Data</em>.)</p>
+
+## 2.1 Por qué mostrar información requiere planificación
+
+- **La información.**
+  - **Hay demasiada**: un diario cualquiera recoge en un día más información de la que veía una persona del Renacimiento en toda su vida.
+  - Cada vez la recogemos mejor (¿para qué?), pero no le sacamos todo el potencial.
+  - Se piensa muy poco sobre los datos recogidos: contenido, objetivos, seguridad…
+  - **La información es dinámica** (temperatura, horario de trenes, tráfico). Los cambios pueden alterar radicalmente los gráficos; animaciones e interacción ayudan.
+- **¿Cuál es la pregunta?**
+  - Toda visualización empieza con **una o varias preguntas**; sin objetivo, hay demasiada información.
+  - **Preguntas erróneas**: «**quiero saber qué hay ahí**» y «**quiero saber qué significa**».
+  - **Cuanto más específica es la pregunta, más claro sale el gráfico.** Si las preguntas son poco específicas, es exploración de datos.
+  - Las buenas preguntas mantienen el interés de creador y usuario; el éxito es **enganchar a la audiencia**. Focalizar no impide dar opciones exploratorias.
+  - Resumen: una visualización adecuada es una **narrativa** que da respuestas claras a preguntas, sin detalles extraños.
+- **Una combinación de disciplinas.**
+  - Hacen falta **estadística, minería de datos, diseño gráfico y visualización de información**.
+  - Hay que reconciliarlas en un único proceso, centrado en **cómo se entienden los datos** y no en el punto de vista de cada campo.
+
+## 2.2 Las siete fases
+
+<div class="junto tpeq">
+
+Ejemplo: **¿qué representa cada dígito del código postal de EE. UU.?** Datos: lista de códigos, ciudades, latitudes y longitudes.
+
+| Fase | Qué se hace | En el ejemplo |
+|---|---|---|
+| **1. Adquisición** | Obtener los datos (influyen el formato de descarga y cómo se obtuvieron) | Web de la **Oficina del Censo** de EE. UU. |
+| **2. Formateado** | Dar estructura al significado de los datos y ordenarlos en categorías (tipos: float, integer, string, char, index…) | Convertir cada campo al tipo útil |
+| **3. Filtrado** | Eliminar todo menos lo que interesa | Quedarse con los **48 estados contiguos**: fuera **Alaska, Hawái y Puerto Rico** |
+| **4. Minado** | Discernir patrones o poner los datos en un contexto matemático (matemáticas, estadística, minería) | Calcular **mín. y máx. de latitud y longitud** (límites del dibujo) |
+| **5. Representación** | Elegir el modelo visual básico (gráfico de barras, lista, árbol…) | Gráfico 2D de puntos con longitud y latitud |
+| **6. Refinado** | Diseño gráfico para hacerlo más claro y atractivo (jerarquía, color…) | **Fondo negro**, seleccionados (códigos que empiezan por 4) en **blanco**, el resto en **amarillo medio** |
+| **7. Interacción** | Métodos para manipular los datos o controlar qué se ve (seleccionar un subconjunto, cambiar el punto de vista…) | **Al teclear un dígito** se seleccionan los códigos que empiezan por él (0 = noreste, 9 = oeste); *zoom* |
+
+</div>
+
+- La **representación** es un punto de partida que puede obligar a replantear etapas anteriores: puede influir en la
+  **adquisición** (qué datos se obtienen) y en el **filtrado** (qué partes se extraen).
+- La **interacción** también puede afectar al **refinado** y al **minado**.
+- **«Juego del teléfono»**: separar los campos hace que personas distintas resuelvan partes aisladas del problema.
+  Por ejemplo, la representación final puede reflejar el método estadístico usado **más que una respuesta a la pregunta inicial**.
+
+## 2.3 Iteraciones y combinaciones
+
+- **Las decisiones tardías se reflejan en las etapas tempranas.**
+- Las conexiones entre pasos muestran la importancia de que una persona o un equipo aborde el proyecto **en su conjunto**: **prohibida la cadena de montaje**.
+- Al adquirir datos hay que prever **cómo pueden cambiar** (esporádica o continuamente): es el **meta-problema** de manejar datos que se actualizarán.
+
+## 2.4 Principios
+
+- **Requisitos únicos.**
+  - Cada proyecto los tiene: la visualización debe transmitir las propiedades únicas de su conjunto de datos.
+  - Las visualizaciones **preparadas** dan una vista rápida, pero son **inflexibles**.
+  - Visualizar es exponer el aspecto fascinante de los datos y hacerlo evidente.
+  - Entender los datos como herramienta para tomar decisiones: cómo varían, cómo se usan y qué tienen de único.
+- **Simplifica.**
+  - **Menos detalle transmite más información**: curvas **isobaras**, **mapas del metro**.
+  - Más datos no es implícitamente mejor (puede confundir), y **hacerlo simple es más difícil** que mostrarlo todo.
+  - Busca la **menor cantidad de datos que responda la pregunta**; evita espacios multidimensionales pesados.
+- **Conoce a la audiencia.**
+  - ¿A quién va dirigida? ¿Qué objetivos tiene? ¿Qué puede aprender? ¿Cómo usará el gráfico?
+  - Hacerlo simple y claro **no significa suponer que los usuarios son simples**.
+  - Ejemplo de mapas: en la aplicación de **escritorio** el foco es buscar lugares e imprimir mapas; en el **móvil**, seguir las indicaciones.
+
+# 3. Tema 3 · Casos de estudio
+
+<div class="clave">
+Objetivo: desarrollar una **visión crítica** analizando malos gráficos reales y proponiendo otros mejores. Hay tres casos:
+**dos ejes Y**, **redibujar una mala diapositiva** y **evitar los gráficos de tarta**.
+</div>
+
+<p class="peq">(Fuera de las diapositivas: los tres casos son del capítulo 8 del libro de Healy.)</p>
+
+## 3.1 Dos ejes Y
+
+- En enero de 2016 **Liz Ann Sonders** (Charles Schwab) tuiteó la posible correlación entre el **S&P 500** y la **base monetaria**, con dos ejes Y.
+- **Objetivo** de los dos ejes: dibujar las series lo más cerca posible porque se sospecha que están asociadas.
+- **Problema**: así es más fácil **engañar** (a uno mismo o a otros) sobre el grado de asociación, porque **reescalando los ejes se muestra lo que uno quiere**.
+  - Empezando el segundo eje en 0 y con máximo 5000, **el cruce entre las series se invierte**.
+  - Empezando el primero en 0 y con ambos máximos en 4000, **la base monetaria queda casi plana**.
+- **Cómo arreglarlo:**
+  - **Ejes divididos o rotos**: útiles cuando las series son el **mismo tipo de información en distinta magnitud**. **No aplicable a este caso.**
+  - **Reescalar uno de los ejes**, o **los dos** (por ejemplo, en porcentaje respecto al primer valor, un índice).
+    - Ventaja: ambas series caben en los mismos ejes.
+    - Inconvenientes: se pasa a valores indexados y **se pierden los valores originales**.
+  - Conviene **mostrar las diferencias entre las series** (un segundo panel con la diferencia).
+- **Correlación espuria**:
+  - las dos series pueden subir sin estar relacionadas de ninguna forma profunda. Ejemplo: **calentamiento global frente al número de piratas**;
+  - para buscar la asociación real se podría intentar predecir una serie a partir de la otra;
+  - **correlación no implica causalidad**, y en series temporales el problema es doble: correlación **entre dos series** y **consigo misma** (comportamiento periódico).
+- En general **se desaconsejan los dos ejes Y**, aunque a veces son útiles para explorar.
+
+## 3.2 Redibujar una mala diapositiva (Yahoo)
+
+- En 2015 se critica a **Marissa Mayer**, CEO de Yahoo (contratada en julio de 2012). **Eric Jackson** envía una presentación de **99 diapositivas**.
+- La diapositiva quiere relacionar el **número de empleados** con los **ingresos** en el contexto del mandato de Mayer, pero:
+  - pone el **tiempo en el eje X**;
+  - usa **dos ejes Y**: ingresos en **barras** y empleados como **puntos**;
+  - añade una flecha en la fecha de contratación de Mayer.
+- **Redibujo**: un **diagrama de dispersión de empleados (X) frente a ingresos (Y)**, con los puntos **coloreados según si Mayer era CEO** y **una línea que une los puntos en orden temporal**. Se mantienen los datos anuales.
+- **Alternativa**: tiempo en el eje X y el **ratio ingresos/empleados** en el eje Y.
+
+## 3.3 Di no a las tartas
+
+Las tartas de la **Reserva Federal** de EE. UU. resumen la deuda estudiantil: 44 millones de prestatarios y 1,3 billones de dólares en 2016.
+Hay dos tartas: la distribución de prestatarios y la de saldos, por tramos de deuda.
+
+**Problemas:**
+
+- Las cualidades perceptivas de las tartas **no son buenas**, y empeoran con **muchas cuñas** o con **cuñas de tamaño parecido**.
+- Un **gráfico de puntos de Cleveland** o un **gráfico de barras** compara cantidades mucho mejor.
+- **Comparar cuñas entre dos tartas** es aún más difícil.
+- La variable desglosada **no es solo categórica: está ordenada** (tramos de deuda), y seguir categorías ordenadas en una tarta es difícil.
+- **La paleta no es secuencial**, aunque las categorías estén ordenadas.
+- Hay tanto trabajo que hay que **anotar los valores**, y eso ya debería hacer replantear el gráfico.
+
+**Dos redibujos** (cada uno resalta una información distinta):
+
+1. **Versión facetada**: dos paneles de barras horizontales (% de prestatarios y % de saldos), con los tramos en el eje Y.
+   - **Mejor**: comparar barras es más fácil; los tramos son **posiciones en el eje** en lugar de colores; las comparaciones entre y dentro de categorías son más fáciles.
+   - Los colores no codifican nada: podría ser en blanco y negro. También podrían ir los porcentajes en el eje Y y los tramos en el X.
+   - **Problema**: **se pierde la idea de que cada barra es un porcentaje de un total**.
+2. **Barra apilada con una sola barra por distribución**: los porcentajes son porciones de cada barra.
+   - Deja ver cómo se desglosan los tramos como porcentaje de saldos y de prestatarios, y permite compararlos.
+   - **Problema**: cuesta estimar tamaños **sin un punto de anclaje o escala de referencia** (en la facetada, ese punto era el eje X).
+
+# 4. Tema 4 · Tipos y modos de visualización
+
+<div class="clave">
+Un buen gráfico es una mezcla de **contenido, contexto, construcción y diseño**.
+
+- **Contenido**: la parte fundamental.
+- **Contexto**: el gráfico es parte de un todo.
+- **Construcción**: agrupar la información de distintas formas transmite impresiones distintas; **consistencia** (gráficos próximos y comparables en la misma escala); **cerca del texto** explicativo; **tamaño** adecuado.
+- **Diseño**: pensar en la audiencia; comprobar que se percibe y comprende como se desea; distinguir gráficos **exploratorios** de **presentación**.
+</div>
+
+| Gráficos exploratorios | Gráficos de presentación |
+|---|---|
+| Información **esencial** | Información **completa** |
+| Modo de presentación **accesorio** | Modo de presentación **fundamental** |
+| **Corta** esperanza de vida | Esperanza de vida **más larga** |
+| **Dinámicos** | **Estáticos**; deben llamar la atención |
+
+## 4.1 Presentación
+
+- **Distorsiones**: escalas engañosas; **3D para información 2D**; usar **áreas**; demasiada información en poco espacio.
+- Todo gráfico debe estar cerca de su **pie, título y texto explicativo**.
+- El éxito depende del **tema, el contexto y las estéticas**, y de **qué** se quiere mostrar, **cómo** y **para qué audiencia**.
+- Otros factores: en **papel** y en **pantalla** se ve distinto; un gráfico complejo funciona con expertos pero no en un informativo;
+  gráficos **explicados** frente a **autoexplicativos**; en la web pueden ser **dinámicos**.
+
+## 4.2 Razonamiento
+
+| Tipo | Idea | Peligro / ejemplo |
+|---|---|---|
+| **Deductivo** | Si A entonces B: si se cumple A, se cumple B; si no se cumple B, no se cumple A | **La correlación no implica causa** |
+| **Inductivo** | Si es cierto para 1…X, será cierto para X+1: generalizar, **extrapolar, interpolar**, inferir datos faltantes | — |
+| **Abductivo** | **Búsqueda de significado: ¿por qué?** | Peligro: **ajustar los hechos a los modelos**. Ej.: «el bebé llora; los bebés lloran cuando tienen hambre → **el bebé tiene hambre**» (puede ser cierto o no). Ej.: «Manolo se despierta, trabaja y descansa → **Manolo es un ser humano**» |
+
+## 4.3 Tipos y modos de visualización
+
+**Tipos:**
+
+- **Matemática**: muestra el resultado de funciones matemáticas; genera datos faltantes y deja observar detalles.
+- **Científica**: datos científicos, a menudo de forma **interactiva** (exploración). **Basada en coordenadas**: espaciales, presión, temperatura, tiempo.
+- **De información**: información **abstracta (no basada en coordenadas)**, convertida en algo concreto que se pueda percibir.
+- **De dominio específico**: imagen médica, *Business Intelligence*, visualización educativa, sistemas de información geográfica (SIG).
+
+**Modos:**
+
+| Modo | Interacción | *Rendering* | Objetivo | Medio |
+|---|---|---|---|---|
+| **Interactiva** | Se controla todo, hasta los datos | Tiempo real | Un individuo o colaboradores | Software |
+| **Storytelling** (web) | Se pueden filtrar detalles o datasets **preestablecidos** | Tiempo real | Audiencia general | Internet o terminal |
+| **Presentación** | Usuario **pasivo** | **Precomputado** | Colaboradores o audiencia general | Diapositivas, vídeo, artículos en papel |
+
+- La interactiva es para **un solo investigador**, con **calidad de prototipo**, para **explorar**.
+- La de presentación es para **comunicar** a **grandes grupos**, **sin interacción** y **muy pulida**.
+
+## 4.4 Decisiones en la visualización de datos
+
+| Decisión | Qué dicen las diapositivas |
+|---|---|
+| **Tipo de gráfico** | Ver 4.5 |
+| **Escalas** | Elegir la escala de los ejes |
+| **Divisiones** | El ancho de los intervalos de un histograma (10, 25, 50, 100 $) cambia lo que se ve |
+| **Clasificar y ordenar** | El **orden de las variables importa** (coordenadas paralelas, mosaicos, matrices). Con nominales sin orden, **ordenar los valores influye** (por defecto, manual o por una variable) |
+| **Modelos o información estadística** | Con varias medidas de la dependiente por valor de la independiente, se muestra la **media con intervalos de confianza (normalmente 95 %)** |
+| **Pies, leyendas y anotaciones** | Las anotaciones se usan **de forma espartana**, para fijar la atención en elementos concretos |
+| **Posición del texto** | El **texto que cita la gráfica y la gráfica, en la misma página** |
+| **Tamaño, marcos y relación de aspecto** | La misma curva con otra relación de aspecto se percibe distinta |
+| **Color** | Usarlo con intención: p. ej., resaltar una serie en color y dejar el resto en gris |
+
+## 4.5 Mapeado y visualizaciones «simples»
+
+**Marco de visualización**: fuentes de datos → recolector → mapeador → gráfico, en tres capas:
+
+| Capa de datos | Capa de mapeo | Capa de gráfico |
+|---|---|---|
+| Localizar y obtener datos; importarlos en el formato adecuado; relacionarlos; análisis y agregaciones | **Asociar geometrías al canal de datos** correspondiente; análisis de datos y algoritmos | **Convertir la geometría en imagen**; decorar; **manejar la interacción** |
+
+**Tipos de datos:**
+
+| | Discreto | Continuo |
+|---|---|---|
+| **Ordenado** | **Ordinal** (S, M, L…), **cuantitativo** (1, 2, 3…) | **Campos** (altitud, temperatura…) |
+| **Desordenado** | **Nominal** (formas), **categorías** (nacionalidades) | **Valores cíclicos** (ángulos, colores…) |
+
+**Gráficos simples:**
+
+| Gráfico | Variables | Canal que aprovecha |
+|---|---|---|
+| **Barras** (*bar chart*) | Dependiente **cuantitativa** frente a independiente **discreta o nominal** | **Posición** (tope de la barra) **y longitud** (tamaño) |
+| **Líneas** (*line chart*) | Dependiente **cuantitativa continua** frente a independiente **cuantitativa continua** | **Posición, pero no longitud** |
+| **Dispersión** (*scatterplot*) | Dos independientes **cuantitativas** | **Posición**; también sirve para **buscar clusters** |
+| **Gantt** | Independiente **nominal o discreta** e independiente **cuantitativa** | **Posición y longitud** |
+| **Tabla** | Dos independientes **nominales o discretas** | **Solo posición** |
+
+**¿Cuál usar?** (filas: segunda variable; columnas: variable independiente del eje):
+
+| Segunda variable | Independiente nominal o discreta | Independiente cuantitativa continua |
+|---|---|---|
+| Dependiente cuantitativa **continua** | Barras | **Líneas** |
+| Dependiente cuantitativa **discreta** | Barras | Barras |
+| Independiente cuantitativa continua | Gantt | **Dispersión** |
+| Independiente nominal o discreta | **Tabla** | Gantt |
+
+**Glifos**: la forma de los **extremos** de una barra o de un Gantt, la **forma de la barra**, la **forma de los puntos**
+en líneas y dispersión, o **cada celda** de una tabla. Ejemplos: puntos con forma según una variable, caras de Chernoff (nombre fuera de las diapositivas), flechas de viento.
+
+## 4.6 Visualizaciones de grandes dimensiones
+
+| Gráfico | Qué es y qué hay que saber |
+|---|---|
+| **Matriz de dispersión (SPLOM)** | Un gráfico para cada par de variables continuas. Efectivo si hay **pocas variables** |
+| **Coordenadas paralelas** | Muestran **muchas variables numéricas u ordenadas** a la vez. No toda la información es visible en un único gráfico; el **formato y el escalado** influyen mucho; el **solapamiento es inevitable** (**α-blending**) |
+| **Mosaico** | Muestra los **recuentos de tablas de contingencia multivariables** (ej.: Titanic por clase, edad y sexo) |
+| **Barras apiladas** | Varias dependientes cuantitativas frente a una independiente discreta o nominal. **Relativas**: todas suman 100 %. **El orden de apilamiento importa**: la varianza de los elementos de abajo influye en la percepción de los de arriba |
+| **Barras apiladas divergentes** | Con **dos variables** aprovechan posición y longitud. Ojo a las **connotaciones negativas**. Con más de dos funcionan peor; se puede **centrar** la barra para ver tendencias |
+| **Líneas apiladas** | Para independientes **continuas** en el eje X; se pueden **suavizar** las regiones con curvas |
+| **ThemeRiver** (*streamgraph*) | **Centrado respecto del valor medio**; minimiza la anchura y la inclinación de los bordes superior e inferior |
+| **Tarta** | Porciones relativas de dependientes cuantitativas de **una sola dimensión**; el porcentaje se mapea al **ángulo**. **Mala idea el 3D** |
+| **Series temporales** | Especiales por el **orden estricto**. Pueden ser medidas en un instante (peso, precio) o resúmenes de un periodo. Cuidado con la **escala temporal y el origen**, con medidas que no se ajustan a la escala y con las **unidades** (distintas en resúmenes). Para comparar, **escalas alineadas** |
+
+## 4.7 Otras visualizaciones
+
+- **SOM** (*Self-Organised Map*): **red neuronal artificial** entrenada con **aprendizaje no supervisado** que da una representación discreta y de **baja dimensión** (normalmente 2D).
+- **Gráficos de densidad**: a partir de dispersiones con **muchos datos**. **Mapas de calor**: para visualizar **matrices** (p. ej., correlaciones).
+- **Grafos**:
+  - **Centralidad**:
+    - **grado** del nodo (la medida más sencilla: a mayor grado, más central);
+    - **aislamiento o cercanía**, según la distancia a los otros nodos (centralidad del grafo = 1 / distancia al nodo más alejado);
+    - **intermediación** (*betweenness*): los caminos más cortos que pasan por el nodo; también se calcula para aristas.
+  - **Simplificar** un grafo: eliminar las aristas de **menor intermediación** sin desconectarlo, aplicar «posición dirigida por la fuerza» y volver a añadir las aristas menos significativas.
+  - **Paquetes de aristas** (*edge bundling*): agregar aristas similares; necesita una **medida de similitud** entre aristas.
+  - **Descubrir comunidades**: eliminar las aristas en **orden decreciente de intermediación**. Al nivel más bajo aparecen las comunidades, que son **jerárquicas** (ej.: Enron).
+  - **Crecimiento de árboles**.
+- **Treemap**: mapea **cantidades a áreas**; el **color** diferencia áreas o categorías; el **sombreado** delimita las **regiones jerárquicas**. Se construye desde un árbol (la raíz suma las hojas).
+- **MDS** (escalado multidimensional):
+  - En un grafo que codifica **relaciones nominales**, la longitud de las aristas es **irrelevante**; si codifica **relaciones cuantitativas**, la longitud indica la **fuerza** de la relación.
+  - El MDS **proyecta a baja dimensión intentando preservar las distancias** (ej.: distancias entre ciudades de EE. UU.; patrones de voto).
+  - Algoritmo: dadas las distancias d~ij~, buscar posiciones que **minimicen la función de estrés** <span style="white-space:nowrap">Σ(‖(x~i~, y~i~) − (x~j~, y~j~)‖ − d~ij~)²</span>; se resuelve con optimización no lineal.
+  - Usos: afinidades (coautores, atributos comunes); HCI (botones de funciones parecidas, próximos); marketing (**mapas de percepción**).
+- **Nube de palabras** (*word cloud*).
+- **Circle packing**: un treemap con **círculos**. **Menos eficiente en espacio**, **sin ejes**; la **proximidad** puede tener significado.
+- **Cartograma**: el **área de cada región se escala según los datos**. **Bastante más útil (aunque menos espectacular) un mapa coroplético.**
+
+## 4.8 Diseño de sistemas y buenas prácticas
+
+<div class="clave">
+**Mantra de Shneiderman** (las diapositivas escriben «Schneiderman»):
+
+1. **Primero, una visión general**: manejar toda la información a grandes rasgos y entender el dataset como un todo.
+2. **Después, zoom y filtrado**: centrarse en las zonas de interés y detectarlas.
+3. **Por último, detalles bajo demanda**: añadir detalles que ayuden, sin sobrecargar.
+</div>
+
+- Los sistemas de visualización **son interfaces gráficas de usuario** y siguen sus reglas: saber cómo funciona el usuario, centrarse en sus objetivos y tareas, e interacción lógica e intuitiva.
+- **Fases**: 1) **especificación de requisitos** (qué problemas resolver, a quién sirve, cómo se usará para decidir); 2) **diseño de la arquitectura** (descomponer en componentes, p. ej. los elementos del tablero de mandos); 3) **diseño de componentes** (herramientas, visualizaciones, interacciones); 4) **implementación**; 5) **testing** (depuración); 6) **evaluación** (prueba por parte de los usuarios); 7) **mantenimiento** (documentación, errores).
+- **Modelado de usuarios**: el foco en los **requisitos del usuario, no en las capacidades del sistema**; construirlo desde su punto de vista; conocer su **familiaridad, rol, conocimiento y motivación**.
+- **Buenas prácticas**: es mucho más fácil decir qué está mal que dar reglas. Ser **honestos**, transmitir el mensaje **con objetividad** y **no hacerse trampas al solitario**.
+
+# 5. ggplot2 (teoría)
+
+## 5.1 Introducción
+
+- Librería de R basada en la **Gramática de los Gráficos** (*The Grammar of Graphics*) de **Leland Wilkinson** (Springer, 2.ª ed., 2005), implementada por **Hadley Wickham** (*ggplot2: Elegant Graphics for Data Analysis*, 2011). Se instala con `install.packages()` desde CRAN.
+- Es el **tercer sistema gráfico de R**:
+
+| Base | Lattice | ggplot2 |
+|---|---|---|
+| El más común y simple; **paso a paso** con funciones | Se crea con **una sola llamada** (`xyplot`, `bwplot`…) con todos los parámetros a la vez | Recoge las ventajas de ambos e intenta cubrir sus deficiencias |
+| **No se puede ir atrás** (hay que planificar) | **Interfaz de fórmulas** `y ~ x`, que no generaliza bien en casos complicados | **Basado en capas**: datos, resumen superpuesto, metadatos y anotación |
+| Difíciles de «enviar» a otros: no hay un lenguaje gráfico | Útil para **gráficos condicionales** (cómo cambia y con x según z); anotar no es intuitivo; **no se pueden añadir elementos** después | Objetivos: **facilitar comparaciones e identificar tendencias** |
+
+- Citas de Wickham: «reducir el tiempo de pensar pasando fácilmente del gráfico en tu cabeza al de la página» y «los gráficos base son buenos para **dibujar**; ggplot2, para **entender los datos**».
+- Un gráfico se construye **como una frase** (sujeto, verbo, adjetivos…).
+- **Definición de la gramática**: un gráfico estadístico es un **mapeo de información sobre una geometría** (puntos, líneas, barras…) **con unos atributos** (color, forma, tamaño…); puede tener **transformaciones estadísticas** y se dibuja en un **sistema de coordenadas**.
+
+## 5.2 Construcción por capas
+
+- **Plantilla**: `ggplot(data = <DATA>) + <GEOM_FUNCTION>(mapping = aes(<MAPPINGS>))`. `ggplot()` crea el sistema de coordenadas y se le **añaden capas** con `+`.
+- Una capa: `geom_X(mapping, data, stat, ...)`.
+  - `mapping` es el mapeo estético (`aes()`).
+  - `data` **sobrescribe** el dataset original para esa capa.
+  - `stat` sobrescribe la transformación por defecto.
+  - **Las capas son objetos de R**: se pueden guardar en variables.
+- **Datos**: deben ser un **data.frame**. `%+%` **sustituye el data.frame** y repite el gráfico (`p %+% mpg_2`).
+- **Estéticas** (`aes()`):
+  - las más usadas son **x, y, colour, size, shape, fill y group** (también alpha);
+  - ggplot2 elige la escala y crea la leyenda;
+  - **en `aes()` no se pueden usar variables fuera del data.frame**, pero sí **funciones** de variables (`aes(x = log(displ))`);
+  - **variable → la estética varía con cada observación; constante → igual para todas**, y se pone **fuera de `aes()`**: `colour = "blue"`, `size` en mm, `shape` con un número.
+
+```{r aesfuera, fig.height = 1.9}
+g1 <- ggplot(mpg) + geom_point(aes(displ, hwy, colour = "blue"), size = 0.9) +
+  ggtitle('aes(displ, hwy, colour = "blue")') + theme(legend.position = "right")
+g2 <- ggplot(mpg) + geom_point(aes(displ, hwy), colour = "blue", size = 0.9) +
+  ggtitle('aes(displ, hwy), colour = "blue"')
+grid.arrange(g1, g2, ncol = 2, widths = c(1.25, 1))
+```
+
+<div class="trampa">
+**Dentro de `aes()`, `"blue"` es un dato**: una categoría constante con el color por defecto (rojizo) y una leyenda «blue».
+**Fuera de `aes()`** es un **valor fijo**: puntos azules, sin leyenda. «No es lo mismo variar un atributo de la geometría que su estética.»
+</div>
+
+- **Geoms**: el objeto geométrico que **controla el tipo de gráfico**. Hay **más de 30** (y más en extensiones).
+  - Cada geom entiende ciertas estéticas: un punto tiene `shape`; una línea no, pero sí `linetype`.
+  - Los **2D** requieren al menos **x e y**, y todos entienden **colour, size y fill**.
+- **group**: dibuja un objeto separado por cada valor de una variable categórica.
+  - ggplot2 **agrupa automáticamente** cuando se mapea una variable **discreta** (colour, linetype…).
+  - Con `Oxboys`, `geom_line(aes(age, height))` dibuja **una sola línea en zigzag** (`group = 1` por defecto); con `group = Subject`, una línea por niño.
+- **Mapeos globales y locales**: lo puesto en `ggplot()` vale para todas las capas; lo puesto en un geom **sobrescribe** lo global **solo para esa capa**. También se pueden dar **datos distintos** a cada capa (ej.: `geom_smooth` solo con los subcompactos).
+- **Geoms de distribuciones**:
+
+| Para… | Geom | Notas |
+|---|---|---|
+| Continua frente a discreta | `geom_jitter()`, `geom_boxplot()`, `geom_violin()` | `reorder(drv, cty)` ordena las cajas; `factor(drv, levels = …)` fija el orden; `group = round_any(hwy, 5, floor)` da una caja por cada tramo de 5 de una continua |
+| Distribución continua 1D | `geom_histogram()`, `geom_freqpoly()`, `geom_density()` | Parámetros del histograma: `binwidth` (ancho), `bins` (número; la diapositiva escribe «bin»), `position` |
+| Distribución discreta 1D | `geom_bar()` | Cuenta los casos: **`count` no es una variable del dataset**, la calcula la stat |
+| Series temporales | `geom_line()` | Líneas que unen observaciones consecutivas; el tiempo en el eje X |
+| Anotaciones | `geom_text`, `geom_vline`, `geom_hline`, `geom_abline`, `geom_rect`, `geom_line`, `geom_path`, `geom_segment` | `abline` = recta con cualquier pendiente; `rect` = resaltar zonas |
+
+```{r posiciones, fig.height = 2.9}
+base <- ggplot(mpg, aes(cty, fill = drv)) + theme(legend.position = "none")
+grid.arrange(
+  base + geom_histogram(bins = 10, position = "stack") + ggtitle('"stack" (por defecto): apiladas'),
+  base + geom_histogram(bins = 10, position = "dodge") + ggtitle('"dodge": una al lado de otra'),
+  base + geom_histogram(bins = 10, position = "fill") + ggtitle('"fill": apiladas a altura 1 (proporciones)'),
+  base + geom_histogram(bins = 10, position = "identity", alpha = 0.5) + ggtitle('"identity": superpuestas'),
+  ncol = 2)
+```
+
+- **Stats** (transformaciones estadísticas):
+  - barras, histogramas y polígonos de frecuencia **agrupan y cuentan**; los ajustes (`smooth`) **calculan un modelo** y dibujan sus predicciones; los boxplots **calculan un resumen**;
+  - cada stat crea **variables nuevas** con la sintaxis `..nombre..`. Por ejemplo, `stat_bin` crea **`..count..`** (observaciones por intervalo), **`..density..`** (porcentaje / ancho del intervalo) y **`..x..`** (centro del intervalo);
+  - **`stat_bin(geom = "bar")` hace lo mismo que `geom_bar(stat = "bin")`**: una stat más un geom forman una capa;
+  - combinando stats y geoms salen gráficos nuevos: `stat_bin(aes(ymax = ..count..), geom = "area")` o `stat_bin(aes(size = ..density..), geom = "point")`;
+  - para superponer una densidad a un histograma: `geom_histogram(aes(y = ..density..))`.
+  - Fuera de las diapositivas: hoy `geom_bar()` usa `stat_count` y se escribe `after_stat(count)`; en el test, responde lo de la diapositiva.
+
+## 5.3 Detalles: sobredibujado y mapas
+
+- **Overplotting**: con muchos datos, los puntos se tapan y ocultan relaciones. Soluciones:
+  1. **puntos más pequeños** (`size = 0.5`, `shape = 1` hueco, `shape = "."`);
+  2. **transparencia** (`alpha = 1/3`, `1/5`, `1/10`);
+  3. **jittering** si la distribución es **discreta** (`geom_jitter()`, que puede combinarse con `geom_boxplot(alpha = 1/3)`);
+  4. tratarlo como **estimación de densidad 2D**: particionar el espacio y contar (`stat_bin2d`), o superponer contornos (`geom_density2d`).
+- **Mapas**:
+  - `ggmap(get_map(...))` con `stat_density2d(..., geom = "polygon")`;
+  - **shapefiles (.shp)**: polígonos con información geoespacial más atributos no espaciales. Se cargan con la librería **sf** (`st_read()`) y se dibujan con `ggplot(mapa) + geom_sf()`;
+  - para datos externos (un CSV), se unen con `XXX_join(mapa, datos)` (ej.: `left_join`) y se dibuja `ggplot(completo, aes(fill = atributo)) + geom_sf()`.
+
+## 5.4 Posicionamiento: facetas y coordenadas
+
+- **Facetas**: otra forma de añadir variables (además de las estéticas), útil sobre todo con **categóricas**. Producen **pequeños gráficos** de subconjuntos; son ideales para explorar cómo varían x e y según z (discreta).
+  - **`facet_grid(var1 ~ var2)`** forma una **rejilla**: `. ~ a` es **una fila**; `b ~ .` es **una columna**.
+  - **`facet_wrap(~ var1)`** forma una **cinta** que se reparte en filas («secuencias» de gráficos, útil con muchos niveles).
+  - `margins = TRUE` (en `facet_grid`) añade los paneles **marginales** (todos los datos).
+  - **`scales`**: `"fixed"` (común a todos), `"free"` (x e y libres), `"free_x"`, `"free_y"`.
+    - **Las fijas permiten comparar de forma absoluta; las libres, de forma relativa.**
+    - Las libres son útiles para varias **series temporales con escalas distintas** (`melt(economics, id = "date")` + `facet_grid(variable ~ ., scales = "free_y")`).
+- **Facetar con una variable continua** exige discretizarla:
+
+| Función | Divide en… |
+|---|---|
+| `cut_interval(x, n = 6)` | **n intervalos de la misma amplitud** |
+| `cut_interval(x, length = 1)` | intervalos de la **amplitud fijada** |
+| `cut_number(x, n = 6)` | **n grupos con aproximadamente el mismo número de puntos** |
+
+<div class="trampa">
+La diapositiva dice que **el faceteado con una variable continua solo funciona con variables del dataset, no con funciones**
+(hay que crear antes la columna: `mpg$disp_wn <- cut_interval(mpg$displ, n = 6)`). En el ggplot2 actual sí funciona
+`facet_wrap(~ cut_interval(displ, 6))`, pero **en el test responde lo de la diapositiva**.
+</div>
+
+- **Sistemas de coordenadas**: **afectan a los ejes una vez calculadas las estadísticas**.
+  - `coord_cartesian(xlim = …)` es el sistema por defecto; con límites hace un zoom que conserva los datos.
+  - `coord_fixed(ratio = 1/2)` fija la relación de aspecto entre las unidades de x e y.
+  - `coord_flip()` **intercambia los ejes** (cajas horizontales).
+  - `coord_polar(theta = "x", start, direction)` da **coordenadas polares**: `geom_bar()` + `coord_polar()` es un **diagrama de rosa** (*coxcomb*), y con `theta = "y"`, una **tarta** o anillos.
+  - `coord_trans(ytrans = "sqrt")` transforma los ejes.
+
+## 5.5 Escalas
+
+- Las escalas **controlan el mapeo de datos a estéticas** y transforman los datos en algo visible: **tamaño, color, posición o forma**.
+  Ejemplo: `aes(x = Sepal.Length, y = Sepal.Width, color = Species)` usa `scale_x_continuous()`, `scale_y_continuous()` y `scale_color_hue()`.
+- **Tres fases del escalado**:
+  1. **Transformación**: se transforman los datos antes del mapeo (logaritmo, cuadrado, raíz…).
+  2. **Entrenamiento**: se aprende el **dominio** de la escala (mín., máx.…).
+  3. **Mapeado**: los datos se convierten en estéticas.
+- Anatomía: `scale_` + estética (`fill`) + escala prefabricada (`manual`) + argumentos.
+  - `values`: los valores que se usan en el mapeo.
+  - **`limits`** fija el dominio. **Los valores fuera se descartan (OJO: no es un zoom).**
+  - **`breaks`** decide qué elementos aparecen en la leyenda y en los ejes, y **`labels`**, qué etiquetas llevan.
+  - `name` es el título de la leyenda o del eje.
+- **Escalas de posición**:
+  - `scale_x_continuous()`, `scale_x_discrete()` y sus equivalentes para y. Sirven sobre todo para cambiar los **límites**, por ejemplo `limits = c(10, 20)`.
+  - Atajos: `xlim(10, 20)`, `xlim(20, 10)` (**invierte** el eje), `xlim("a", "b", "c")` (discreta) y fechas `xlim(as.Date(c(...)))`.
+  - **No son un zoom** sobre los datos.
+- **Escalas de color**:
+  - Continuas (gradientes): `scale_colour_gradient(low, high)`, `scale_colour_gradient2(low, mid, high)` (divergente, con `midpoint`) y `scale_colour_gradientn(colours)` (n colores, ej. `rainbow(10)`). Todas tienen versión `scale_fill_…`.
+  - Discretas: `scale_colour_brewer(palette = …)` con paletas **"Set1", "Dark2", "Set2", "Pastel1", "Pastel2", "Accent"**, y `scale_colour_manual(values = …)` (colores a mano, con su leyenda). También `scale_fill_grey(start, end, na.value)`.
+
+## 5.6 Puliendo los gráficos
+
+- **Temas**: controlan lo que **no está relacionado con los datos**: letra, título, títulos y etiquetas de ejes, tipo y color de la rejilla, fondo, posición de la leyenda…
+  - Se usa `theme(elemento = element_xxx(...))`, con `xxx` = **line, text o rect**. Ej.: `theme(plot.title = element_text(size = 20, colour = "red", hjust = 0, face = "bold", angle = 180))`.
+  - Temas completos: **`theme_grey()`** (fondo gris, **el de por defecto**), **`theme_bw()`** (fondo blanco **con** rejilla), **`theme_classic()`** (fondo blanco **sin** rejilla), **`theme_minimal()`**.
+  - Del paquete **ggthemes**: `theme_solarized()`, `theme_solarized(light = FALSE)`, `theme_excel()`, `theme_economist()`.
+  - Títulos con `ggtitle()` y `labs(x = …, y = …, colour = …)`.
+- **Varios gráficos en una página**:
+  - Con **grid**: la *rejilla guía* (`grid.layout`) y la *subventana* (`viewport`), que por defecto es toda la ventana. Se hace con `grid.newpage()`, `pushViewport(viewport(layout = grid.layout(2, 2)))` y `print(a, vp = viewport(layout.pos.row = 1, layout.pos.col = 1:2))`.
+  - Con **gridExtra**: `grid.arrange(a, b, b, c, ncol = 2)`, o con `layout_matrix = rbind(c(1, 1), c(2, 3))`.
+- **Guardar**:
+  - **`ggsave()`** guarda el **último gráfico dibujado**. La **extensión del fichero indica el formato** (pdf, png). Parámetros: `path` (carpeta), `width`, `height` (absolutos), `scale` (**relativo** al tamaño en pantalla) y **`dpi`** (**solo en mapas de bits**).
+  - **`pdf()` y `png()`** permiten guardar **varios gráficos en el mismo fichero**, con los mismos parámetros.
+  - También desde RStudio: Export → Save as Image / PDF.
+
+## 5.7 Los cuatro «TEST AULA» resueltos {.salto}
+
+En clase se proyecta un gráfico y se pregunta **qué código lo genera**. Estas son las soluciones, comprobadas en R. Los colores
+del TEST 4 cambian con la versión de ggplot2: hoy un factor ordenado como `cut` usa la paleta viridis.
+
+```{r ta-graf, include = FALSE}
+mx <- economics[which.max(economics$unemploy), ]
+mn <- economics[which.min(economics$unemploy), ]
+```
+
+<div class="dos">
+<div>
+
+**TEST 1** (estéticas): `mpg`; color = cilindros, tamaño = cilindrada, forma = año.
+
+```r
+ggplot(mpg, aes(hwy, cty)) +
+  geom_point(aes(colour = factor(cyl), size = displ,
+                 shape = factor(year)))
+```
+
+**TEST 2** (agrupación, `Oxboys` del paquete nlme). Izquierda: una recta de regresión **por niño**.
+Derecha: **una sola** recta para todos (roja y discontinua).
+
+```r
+ggplot(Oxboys, aes(age, height, group = Subject)) +
+  geom_line() + geom_smooth(method = "lm", se = FALSE)
+
+ggplot(Oxboys, aes(age, height, group = Subject)) +
+  geom_line() +
+  geom_smooth(aes(group = 1), method = "lm", se = FALSE,
+              colour = "red", linetype = "dashed",
+              linewidth = 2)   # en las diapositivas: size = 2
+```
+
+</div>
+<div>
+
+```{r ta12, fig.width = 4.2, fig.height = 4.6}
+t1 <- ggplot(mpg, aes(hwy, cty)) +
+  geom_point(aes(colour = factor(cyl), size = displ, shape = factor(year))) +
+  scale_size(range = c(0.6, 3)) + theme(legend.key.size = unit(0.35, "cm"))
+t2a <- ggplot(Oxboys, aes(age, height, group = Subject)) + geom_line(linewidth = 0.3) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 0.5)
+t2b <- ggplot(Oxboys, aes(age, height, group = Subject)) + geom_line(linewidth = 0.3) +
+  geom_smooth(aes(group = 1), method = "lm", se = FALSE, colour = "red", linetype = "dashed", linewidth = 1.2)
+grid.arrange(t1, arrangeGrob(t2a, t2b, ncol = 2), ncol = 1, heights = c(1.15, 1))
+```
+
+</div>
+</div>
+
+<div class="dos">
+<div>
+
+**TEST 3** (geoms y anotación): paro en `economics` con puntos y línea, suavizado loess (azul), recta de regresión
+(morada), máximo en rojo, mínimo en verde y líneas horizontales discontinuas en ambos.
+
+```r
+mx <- economics[which.max(economics$unemploy), ]
+mn <- economics[which.min(economics$unemploy), ]
+ggplot(economics, aes(date, unemploy)) +
+  geom_line() + geom_point() +
+  geom_smooth(se = FALSE) +
+  geom_smooth(method = "lm", se = FALSE, colour = "purple") +
+  geom_hline(yintercept = c(mn$unemploy, mx$unemploy),
+             linetype = "dashed") +
+  geom_point(data = mx, colour = "red", size = 3) +
+  geom_point(data = mn, colour = "green", size = 3) +
+  theme_bw()
+```
+
+**TEST 4** (coordenadas): barras de `diamonds` por color, rellenas por corte, en polares.
+
+```r
+b <- ggplot(diamonds, aes(color, fill = cut)) + geom_bar()
+b + coord_polar()              # izquierda (coxcomb)
+b + coord_polar(theta = "y")   # derecha (anillos)
+```
+
+</div>
+<div>
+
+```{r ta34, fig.width = 4.2, fig.height = 4.6}
+t3 <- ggplot(economics, aes(date, unemploy)) + geom_line(linewidth = 0.3) + geom_point(size = 0.4) +
+  geom_smooth(se = FALSE, linewidth = 0.6) +
+  geom_smooth(method = "lm", se = FALSE, colour = "purple", linewidth = 0.6) +
+  geom_hline(yintercept = c(mn$unemploy, mx$unemploy), linetype = "dashed", colour = "grey50") +
+  geom_point(data = mx, colour = "red", size = 2.2) + geom_point(data = mn, colour = "green", size = 2.2) +
+  theme_bw(base_size = 9)
+b <- ggplot(diamonds, aes(color, fill = cut)) + geom_bar() + theme(legend.position = "none",
+  axis.text = element_text(size = 6))
+grid.arrange(t3, arrangeGrob(b + coord_polar(), b + coord_polar(theta = "y"), ncol = 2),
+             ncol = 1, heights = c(1.1, 1))
+```
+
+</div>
+</div>
+
+# 6. plotly (teoría)
+
+## 6.1 Introducción
+
+- La fase exploratoria exige **mucha iteración** entre manipular, visualizar y modelar. Paquetes como el **tidyverse** limitan la carga cognitiva sin perder las ventajas del código.
+- Los gráficos interactivos en la web presentan bien los hallazgos y ayudan a explorar **datos de grandes dimensiones**. Tareas que requieren interactividad:
+  **identificar estructura** que de otra forma estaría oculta; **diagnosticar modelos** y comprender algoritmos;
+  **buscar información rápidamente** sin que las preguntas estén completamente especificadas.
+- **Herramientas con interfaz gráfica (GUI)**: DataDesk, GGobi, Mondrian, JMP, **Tableau**. **Problema**: no encajan en un flujo basado en código.
+  Lo hecho con una GUI **no se puede reproducir sin intervención humana**; si los datos cambian, hay que recordar con precisión cómo se hizo;
+  y son sistemas **cerrados**, difíciles de personalizar, extender o compartir.
+- **Programar** los gráficos interactivos da flexibilidad para consultar y explorar. Puede ser menos intuitivo que una GUI, pero merece la pena por la **automatización, el escalado, la «pervasividad» y la flexibilidad**.
+- Los gráficos web se comparten por **correo**, se integran en **rmarkdown, shiny, RStudio y Jupyter**, y pueden convertirse en **estáticos**.
+
+## 6.2 Creación de vistas
+
+- **Dos formas de crear un gráfico**:
+  1. **directamente con plotly**: `plot_ly()`, `plot_geo()`, `plot_mapbox()`…;
+  2. **con ggplot2 y después `ggplotly()`**, que traduce cualquier ggplot y le añade interactividad. `ggplotly(gg, dynamicTicks = TRUE)` genera marcas de eje nuevas al hacer zoom.
+- Está inspirado en ggplot2 y en la gramática de los gráficos. Es una **aproximación funcional** a la gramática por capas.
+  - Anidar las funciones obliga a leer **de dentro afuera**: `layout(plot_ly(...), title = ...)`.
+  - **Solución**: el operador **`%>%`**, que permite leer en secuencia.
+- **`color` y `colors`**: `color = ~clarity` mapea una variable; **`colors`** es la **paleta** (de colorbrewer2.org o con `colorRamp()`).
+  Para **fijar** un color: **`color = I("red")`**. `color = "black"` sin `I()` **se trata como un dato**: se pinta con un color de la paleta por defecto, no de negro.
+- **Familia `add_*()`**: añade capas que mapean datos a geometrías: `add_histogram`, `add_bars`, `add_markers`, `add_lines`, `add_histogram2d`, `add_contour`, `add_boxplot`…
+  - Si no se añade ninguna, `plot_ly()` **elige una capa** según los parámetros que tiene.
+  - **Los `add_*()` heredan los parámetros de `plot_ly()`** (salvo con `inherit = FALSE`).
+  - Las funciones de **dplyr** (`group_by`, `summarise`, `mutate`…) se pueden aplicar sobre un objeto plotly.
+
+| Función o parámetro | Qué hace |
+|---|---|
+| `add_markers()` | Dispersión. `alpha` (sobredibujado); `color`, `colors`, `colorbar()`, `hide_legend()` |
+| `symbol` / `symbols` | Símbolos. Si `symbol` es **numérico** genera **una única traza**; si no se da color, cada traza sale de un color; para fijar uno, `I()` o `c()` |
+| `stroke` / `span` | **Color** / **grosor** del contorno. Ambos esperan un atributo; para un valor fijo, `I()` |
+| `size` / `sizes` | Como `color`/`colors`; `sizes = c(1, 500)` fija el rango |
+| `error_x = ~list(value = std.error)` | *Dotplot* con barras de error (un eje numérico y otro categórico, para comparar grupos) |
+| **`add_lines()`** | Une puntos consecutivos **ordenando antes por x** |
+| **`add_paths()`** | Une puntos consecutivos **sin ordenar** |
+| **`add_segments()`** | Une pares de puntos **(x, y) → (xend, yend)**. Sirve para **slopegraphs** (variaciones) y **dumbbells** (comparar dos valores de muchos grupos) |
+| `linetype` / `linetypes` | Tipos de línea: "solid", "dot", "dash", "longdash", "dashdot" |
+| `type = 'parcoords'` | **Coordenadas paralelas** (`dimensions = list(...)`) |
+| `add_polygons()` | Como `add_paths` (sin ordenar) pero **con el área rellena**; útil para **mapas**; hay que fijar la relación de aspecto (`scaleanchor = "y"`) |
+| `add_ribbons()` | Muestra la **incertidumbre** de una función en cada x (`ymin`, `ymax`) |
+| `add_area()` | Área |
+| `rangeslider()` | Barra para elegir el rango de una serie temporal (Práctica 2B) |
+| **`add_histogram()`** | Los contenedores los **calcula plotly**; **una sola variable**; `xbins`/`ybins` (solo aquí) |
+| **`add_bars()`** | **Todos los cálculos los hace el usuario**; **dos variables** (x y la frecuencia) |
+| `add_boxplot()` | Un atributo **numérico** y otro **categórico**; la orientación depende de si va en x o en y; `boxpoints = "suspectedoutliers"` |
+| **`add_heatmap()`** | Como `add_bars` pero en 2D: **datos ya procesados** (ej.: matriz de correlaciones) |
+| **`add_histogram2d()`** | Como `add_histogram` pero en 2D: **calcula plotly**. `zsmooth = "best"`; `nbinsx`/`nbinsy` fijan el número de contenedores |
+| 3D: `z = ~var` | Marcadores, caminos y líneas en 3D. Nombres de ejes con `layout(scene = list(xaxis = …))` |
+| `add_surface()` | Superficies (un *heatmap* en 3D): **muy espectacular, poco útil**. Mejor `add_heatmap()` + `add_contour()` |
+
+**Mapas:**
+
+- **Dos métodos**: los **integrados** (rápidos, **poco control**) y los **personalizados** (más complejos, **más control**). Si plotly se queda corto: leaflet, mapview, mapedit, tmap, mapdeck.
+- **`plot_mapbox()`**: hay que **darse de alta en Mapbox** y fijar el token `MAPBOX_TOKEN`. Admite estilos de mapa ("basic", "streets", "outdoors", "light", "satellite", "open-street-map", "carto-positron"…) y se combina con cualquier *scatterplot*.
+- **`plot_geo()`**: **más proyecciones** que Mapbox (mercator, orthographic, robinson, albers usa…), pero **mapas más limitados**.
+- **Coropletas** (ambas funciones están optimizadas para ellas): `z` es el atributo que da el color; `locations`, los identificadores o nombres;
+  `locationmode`, el conjunto de ubicaciones: **"ISO-3", "USA-states", "country names", "geojson-id"**.
+- **sf** (*simple features*):
+  - guarda la geometría en una **columna de listas**, con una fila por dato observado (paquetes: rnaturalearth, USAboundaries…);
+  - **plotly ya sabe tratarlo** y lo dibuja **todo en una traza**;
+  - con **`split`** cada polígono es una traza (para colorearlos por separado);
+  - texto propio con `text`, `hoveron = "fills"` y `hoverinfo = "text"`.
+- **Cartogramas** (paquete cartogram): `cartogram_cont()`, `cartogram_dorling()`, `cartogram_ncont()`.
+
+## 6.3 Publicación de vistas
+
+- **Dinámicas (HTML)**:
+  **`htmlwidgets::saveWidget()`** guarda el widget (plotly, leaflet, DT…) como **HTML autocontenido**;
+  **`partial_bundle()`** reduce lo que se guarda; `withr::with_dir()` fija el directorio de guardado.
+- **Muchos widgets** en un documento largo: es mejor **no** hacer HTML autocontenidos, sino un **directorio de librerías común**, que el navegador carga una sola vez.
+  - Se usa `saveWidget(p, "p1.html", selfcontained = FALSE, libdir = "lib")`.
+  - **Ojo**: si se comparte el HTML, hay que **incluir la carpeta de librerías**.
+- **Estáticas**: `config(toImageButtonOptions = list(format = "svg", filename = "myplot", width = 600, height = 700))`. Formatos: **svg, png, jpeg y webp**.
+
+## 6.4 Combinar vistas: organización y animación
+
+- Organizar varias vistas en un documento permite analizar datos de grandes dimensiones (**reduciendo la dimensionalidad**), y enlazarlas permite relacionarlas.
+- **`subplot()`** une varios objetos plotly en uno.
+  - Los primeros argumentos son siempre objetos plotly (incluso otro `subplot`). **Si uno es un ggplot, lo convierte automáticamente.**
+  - Parámetros: `nrows`, **`shareX` / `shareY`** (compartir ejes), `titleX` / `titleY`, `heights` / `widths` (proporción de cada gráfico; por defecto se reparten por igual) y `margin`.
+  - **`plotly_empty()`** deja un hueco (ej.: histogramas marginales alrededor de una densidad 2D).
+- **Animación** (la admiten `plot_ly()` y `ggplotly()`):
+  - **`frame`**: la variable que define los **fotogramas**;
+  - **`ids`**: la variable que da **transiciones suaves** entre objetos con el mismo id;
+  - **`animation_opts()`**: tiempos entre fotogramas, transición, tipo de animación (`easing = "elastic"`), `redraw`;
+  - **`animation_button()`**: el botón play/pausa;
+  - **`animation_slider()`**: la barra (ej.: `currentvalue = list(prefix = "YEAR ")`).
+- **Orden de `frame`**: **numérico** → por el número; **alfanumérico** → **orden alfabético**; **factor** → **hay que fijar el orden de los niveles**.
+- **No hay animación de gráficos de líneas**: hay que preparar **tantos gráficos como fotogramas** y dibujar cada uno completo.
+  Se hace con **`split()`** (divide por la variable de animación), **`accumulate()`** (acumula filas consecutivas) y **`bind_rows()`** (une filas).
+
+## 6.5 Conectar vistas (*linking*)
+
+- **Dos enfoques**: en el **servidor** se transmiten los datos ya procesados; en el **cliente** se transmiten los datos y se procesan en local.
+  **plotly trabaja en el cliente**; para trabajar en el servidor hay que combinarlo con **shiny**.
+- **`highlight_key()`** indica **sobre qué atributo se consulta** para resaltar.
+  - Un **clic lanza** la consulta y un **doble clic la elimina**.
+  - Equivale a `SELECT * FROM dataframe WHERE clave IN selección`.
+- **`highlight()`** configura la consulta (el primer parámetro es el objeto plotly):
+  - **`on`**: la acción que lanza la consulta (`"plotly_click"`, `"plotly_hover"`, `"plotly_selected"`);
+  - **`off`**: la acción que la anula (`"plotly_doubleclick"`);
+  - **`selectize`**: crea una **lista desplegable** con los valores;
+  - **`dynamic`**: asigna un **color dinámico** a lo destacado;
+  - **`persistent`**: si la selección **se mantiene** al hacer otra;
+  - `selected = attrs_selected(opacity = 0.3)`.
+
+<div class="clave">
+**Highlight frente a evento de filtrado:**
+
+- **Highlight** **atenúa la opacidad** de las marcas existentes y **añade una capa** con la selección.
+- Un **filtro** **elimina las marcas** y **reajusta los ejes** a los datos restantes.
+  - Con `ggplotly()` hace falta **`dynamicTicks = TRUE`** para que los ejes se reajusten.
+  - Lo ejecuta un **widget de filtro de crosstalk**:
+    - **`filter_select()`**: desplegable (nominales o factores);
+    - **`filter_slider()`**: **rango numérico** con una barra;
+    - **`filter_checkbox()`**: casillas.
+  - Parámetros, en orden: **id HTML, texto de la etiqueta, datos (`highlight_key`) y atributo**.
+  - Se colocan con **`bscols(widths = …)`** (12 = toda la anchura).
+- Highlight y filtro pueden **trabajar juntos**, también con **leaflet**. **Condición: la variable del highlight debe ser un subconjunto de la de filtrado**
+  (ej.: highlight por país, filtro por continente).
+</div>
+
+# 7. Trampas y confusiones típicas
+
+| Se confunde… | …con… | Cómo distinguirlos |
+|---|---|---|
+| **Formateado** | **Filtrado** | Formateado da **estructura y tipos** a los datos; filtrado **quita** lo que no interesa |
+| **Filtrado** | **Minado** | Quitar Alaska y Hawái es filtrado; calcular mín. y máx. de lat/lon es **minado** |
+| **Representación** | **Refinado** | Representación = **forma básica** (puntos lat/lon); refinado = **diseño** (fondo negro, colores) |
+| **Continuidad** | **Cierre** | Continuidad: parcialmente **ocultos** → formas conocidas. Cierre: **incompletos** → completos |
+| **Proximidad / similitud** | **Conexión** | Cerca / parecidos / unidos por una línea |
+| **Destino común** | **Proximidad** | Destino común = **misma dirección** de movimiento |
+| **RGB** | **CMY** | RGB **aditivo** (emisión, pantallas); CMY **sustractivo** (reflexión, impresión) |
+| **Perceptuales** | **Uniformes** | Perceptuales: HSB/HSV/HLS (cónicos). Uniformes: CIELAB… (distancia ∝ diferencia percibida) |
+| **Secuencial** | **Divergente** | Divergente = dos lados de un **punto medio** |
+| **Ángulos agudos** | **obtusos** | Agudos se **infra**valoran; obtusos se **sobre**estiman |
+| **Ejes rotos** | **Reescalar** | Rotos: mismo tipo de información con distinta magnitud (**no** aplicable al S&P). Reescalar: indexar al primer valor |
+| **Deductivo** | **Inductivo / abductivo** | Deductivo: si A→B. Inductivo: generalizar o extrapolar. Abductivo: ¿por qué? (el bebé tiene hambre) |
+| **Científica** | **De información** | Científica = **basada en coordenadas**; de información = **abstracta** |
+| **Storytelling** | **Presentación** | Storytelling: filtros preestablecidos, tiempo real, web. Presentación: usuario pasivo, precomputado |
+| **Líneas** | **Barras** | Líneas: posición **sin** longitud. Barras: posición **y** longitud |
+| **Treemap** | **Circle packing** | Packing = treemap con círculos, **menos eficiente** y **sin ejes** |
+| **Cartograma** | **Coropleta** | Cartograma deforma el área; la coropleta colorea y es **más útil** |
+| **Base** | **Lattice** | Lattice: una llamada, fórmulas, condicionales, no se puede añadir. Base: paso a paso, no se puede ir atrás |
+| `colour = "blue"` **dentro** de `aes` | **fuera** | Dentro: dato → color por defecto + leyenda. Fuera: azul fijo |
+| `scales = "fixed"` | `"free"` | Fixed: comparar en **absoluto**. Free: en **relativo** |
+| `facet_grid(. ~ a)` | `facet_grid(b ~ .)` | `. ~ a` = **una fila**; `b ~ .` = **una columna** |
+| `cut_interval(n)` | `cut_number(n)` | Misma **amplitud** / mismo **número de puntos** |
+| `limits` / `xlim()` | `coord_cartesian(xlim)` | `limits` **descarta** datos (no es zoom); `coord_cartesian` hace zoom |
+| `position = "fill"` | `"stack"` | Fill = apiladas **a altura 1** (proporciones); stack = apiladas con su recuento |
+| `theme_bw()` | `theme_classic()` | Ambos fondo blanco; **bw con rejilla**, **classic sin** |
+| `color` | `colors` (plotly) | `color` mapea la variable; `colors` es la **paleta**; fijo: `I("red")` |
+| `add_lines` | `add_paths` | `add_lines` **ordena por x**; `add_paths` respeta el orden de las filas |
+| `add_histogram` | `add_bars` | histogram: plotly calcula (1 variable); bars: tú calculas (2 variables) |
+| `add_histogram2d` | `add_heatmap` | histogram2d calcula; heatmap recibe la matriz ya hecha |
+| `frame` | `ids` | `frame` = fotograma; `ids` = transición suave del mismo objeto |
+| `plot_geo` | `plot_mapbox` | geo: más proyecciones, mapas limitados. mapbox: necesita token, estilos de mapa |
+| **Highlight** | **Filtro** | Highlight atenúa y añade capa; filtro (crosstalk) elimina y reajusta ejes |
+| `selfcontained = TRUE` | `FALSE` + `libdir` | Autocontenido = un fichero; FALSE + libdir = librerías compartidas (hay que enviarlas) |
+
+# 8. Autotest (75 preguntas)
+
+Responde sin mirar los apuntes y corrige con la sección 9. Hay una sola respuesta correcta en cada pregunta.
+
+<div class="columnas preg">
+
+**Tema 1**
+
+**1.** El cuarteto de Anscombe enseña que…\
+a) una correlación de 0,81 garantiza una relación lineal\
+b) datos con la misma media, varianza y correlación pueden ser muy distintos al dibujarlos\
+c) con 11 observaciones no tiene sentido calcular la correlación\
+d) los estadísticos resumen son más fiables que los gráficos
+
+**2.** Según el Tema 1, los problemas de una mala gráfica son…\
+a) de datos, de código y de color\
+b) de escala, de ejes y de leyenda\
+c) éticos, legales y técnicos\
+d) estéticos, de contenido y perceptuales
+
+**3.** La recomendación estética de Tufte se resume en…\
+a) maximizar el ratio datos-tinta\
+b) usar 3D para llamar la atención\
+c) mostrar una sola variable por gráfico\
+d) poner siempre la línea base en 0
+
+**4.** Sobre *Monstrous costs* y el mapa de Minard, las diapositivas dicen que…\
+a) los dos están repletos de información\
+b) los dos son ejemplos de mal gráfico que hay que evitar\
+c) los dos son fáciles de recordar, pero solo el de Minard está repleto de información\
+d) ninguno se puede recordar
+
+**5.** El gráfico del New York Times sobre la democracia es un problema…\
+a) estético\
+b) de contenido\
+c) perceptual\
+d) de color
+
+**6.** El sistema visual humano se basa más en…\
+a) la diferencia de luminosidad\
+b) el tono del color\
+c) la forma\
+d) la saturación
+
+**7.** El espacio de color triestímulo que usan monitores y proyectores es…\
+a) CMYK\
+b) HSV\
+c) CIELAB\
+d) RGB
+
+**8.** En el espacio sustractivo CMY, el magenta absorbe…\
+a) el rojo\
+b) el azul\
+c) el verde\
+d) el amarillo
+
+**9.** Espacio en el que la distancia euclídea entre colores es proporcional a la diferencia percibida:\
+a) RGB\
+b) CIELAB (L\*a\*b\*)\
+c) HSB\
+d) CMY
+
+**10.** Para una anomalía (valores por encima y por debajo de una referencia) la paleta adecuada es…\
+a) divergente\
+b) secuencial\
+c) categórica\
+d) arcoíris
+
+**11.** Al destacar un elemento entre muchos…\
+a) la forma destaca más que el color\
+b) la búsqueda multicanal (color y forma) es la más rápida\
+c) el color destaca más que la forma\
+d) añadir canales siempre ayuda al observador
+
+**12.** «Los elementos que comparten dirección se perciben como una unidad» es la regla de…\
+a) proximidad\
+b) continuidad\
+c) similitud\
+d) destino común
+
+**13.** «Los elementos parcialmente ocultos se completan mentalmente con formas conocidas» es…\
+a) cierre\
+b) continuidad\
+c) figura y fondo\
+d) conexión
+
+**14.** Orden de precisión de Cleveland y McGill, de mejor a peor:\
+a) posición, longitud, ángulo, área\
+b) longitud, posición, área, ángulo\
+c) posición, área, longitud, ángulo\
+d) ángulo, posición, longitud, área
+
+**15.** Sobre la lectura de ángulos…\
+a) se leen igual de bien que las posiciones\
+b) los agudos se sobrestiman y los obtusos se infravaloran\
+c) los agudos se infravaloran y los obtusos se sobrestiman\
+d) el 3D mejora su lectura
+
+**16.** Para variables nominales, el canal más efectivo después de la posición es…\
+a) la longitud\
+b) el área\
+c) la forma\
+d) el color (tono)
+
+**17.** Para variables cuantitativas, ¿qué canal es el MENOS efectivo?\
+a) longitud\
+b) color (tono)\
+c) ángulo\
+d) área
+
+**18.** Sobre empezar el eje en 0, las diapositivas dicen que…\
+a) no tiene por qué aportar más información que ajustarlo al rango; lo que importa es ser honesto\
+b) es obligatorio en cualquier gráfico\
+c) solo es obligatorio en los gráficos de dispersión\
+d) está prohibido en las series temporales
+
+**Tema 2**
+
+**19.** Orden correcto de las 7 fases:\
+a) Adquisición, Filtrado, Formateado, Minado, Representación, Refinado, Interacción\
+b) Adquisición, Formateado, Minado, Filtrado, Representación, Interacción, Refinado\
+c) Adquisición, Formateado, Filtrado, Minado, Representación, Refinado, Interacción\
+d) Formateado, Adquisición, Filtrado, Minado, Refinado, Representación, Interacción
+
+**20.** En el ejemplo de los códigos postales, calcular la latitud y la longitud mínimas y máximas es…\
+a) filtrado\
+b) minado\
+c) representación\
+d) formateado
+
+**21.** Quedarse con los 48 estados contiguos (quitar Alaska, Hawái y Puerto Rico) es…\
+a) adquisición\
+b) minado\
+c) refinado\
+d) filtrado
+
+**22.** Fondo negro, seleccionados en blanco y el resto en amarillo medio es…\
+a) refinado\
+b) representación\
+c) interacción\
+d) minado
+
+**23.** Según el Tema 2, ¿cuál es una pregunta «errónea» para empezar?\
+a) ¿Qué representa cada dígito del código postal?\
+b) ¿Ha subido la temperatura media en España desde 1960?\
+c) Quiero saber qué hay ahí.\
+d) ¿Qué estado tiene más códigos postales?
+
+**24.** El «juego del teléfono» se refiere a que…\
+a) la información cambia con el tiempo\
+b) personas distintas resuelven partes aisladas y el resultado puede reflejar el método en vez de responder la pregunta\
+c) la interacción tiene que funcionar en el móvil\
+d) hay que seguir siempre las 7 fases en orden
+
+**25.** Sobre las fases, las diapositivas dicen que…\
+a) hay que hacer siempre las siete y en orden\
+b) se trabaja en cadena de montaje, una persona por fase\
+c) la representación nunca afecta a la adquisición\
+d) a veces se usan cuatro de las siete y las decisiones tardías se reflejan en etapas tempranas
+
+**26.** Las isobaras y los mapas de metro ilustran el principio de…\
+a) simplificar\
+b) conocer a la audiencia\
+c) requisitos únicos\
+d) iteración
+
+**Tema 3**
+
+**27.** El principal peligro de un gráfico con dos ejes Y es que…\
+a) ggplot2 no permite dibujarlo\
+b) obliga a usar barras\
+c) reescalando los ejes se puede mostrar la relación que uno quiera\
+d) siempre oculta la tendencia
+
+**28.** Para comparar el S&P 500 con la base monetaria se propone…\
+a) una tarta por año\
+b) reescalar ambas series (índice respecto al primer valor) y mostrar su diferencia\
+c) ejes rotos, porque son el mismo tipo de información\
+d) quitar una de las series
+
+**29.** El redibujo de la diapositiva de Yahoo propone…\
+a) dos ejes Y, con barras para los ingresos\
+b) una tarta de ingresos por año\
+c) un mapa de calor\
+d) una dispersión de empleados frente a ingresos, coloreada según Mayer, con una línea que une los años
+
+**30.** Un problema de las tartas de la deuda estudiantil es que…\
+a) las categorías están ordenadas pero la paleta no es secuencial\
+b) tienen pocas cuñas\
+c) las cuñas no suman 100 %\
+d) usan una escala logarítmica
+
+**31.** Al pasar de las tartas a barras facetadas, el problema que aparece es que…\
+a) no se pueden comparar las categorías\
+b) hace falta color para distinguir las categorías\
+c) se pierde la idea de que cada barra es un porcentaje de un total\
+d) las barras exageran las diferencias
+
+**Tema 4**
+
+**32.** Según el Tema 4, un buen gráfico es una mezcla de…\
+a) datos, código, color y escala\
+b) contenido, contexto, construcción y diseño\
+c) título, ejes, leyenda y fuente\
+d) exploración, explicación, interacción y animación
+
+**33.** Rasgo de los gráficos exploratorios frente a los de presentación:\
+a) información completa y presentación cuidada\
+b) larga esperanza de vida\
+c) pensados para llamar la atención\
+d) información esencial, corta vida y dinámicos
+
+**34.** «El bebé llora; los bebés lloran cuando tienen hambre; luego el bebé tiene hambre» es razonamiento…\
+a) abductivo\
+b) deductivo\
+c) inductivo\
+d) estadístico
+
+**35.** «Si es cierto para 1…X, será cierto para X+1» (generalizar, extrapolar) es razonamiento…\
+a) abductivo\
+b) deductivo\
+c) inductivo\
+d) causal
+
+**36.** La visualización basada en coordenadas (espaciales, presión, temperatura, tiempo) es la…\
+a) matemática\
+b) científica\
+c) de información\
+d) de dominio específico
+
+**37.** En el modo *storytelling*…\
+a) se filtran detalles o datasets preestablecidos, en tiempo real, para audiencia general por Internet\
+b) el usuario es pasivo y todo está precomputado\
+c) se controla todo, hasta los datos, en un software para un individuo\
+d) solo se usan diapositivas y vídeo
+
+**38.** Dependiente cuantitativa continua frente a independiente cuantitativa continua →\
+a) barras\
+b) Gantt\
+c) tabla\
+d) líneas
+
+**39.** El gráfico de barras se beneficia de…\
+a) solo la posición\
+b) la posición (tope) y la longitud (tamaño)\
+c) solo la longitud\
+d) el ángulo y el área
+
+**40.** Las coordenadas paralelas…\
+a) muestran muchas variables numéricas u ordenadas a la vez, con solapamiento inevitable (α-blending)\
+b) muestran recuentos de tablas de contingencia\
+c) solo admiten dos variables\
+d) no dependen del orden de los ejes
+
+**41.** Los gráficos de mosaico muestran…\
+a) correlaciones entre pares de variables\
+b) series temporales apiladas\
+c) jerarquías mediante áreas\
+d) recuentos de tablas de contingencia multivariables
+
+**42.** En las barras apiladas, el orden de apilamiento importa porque…\
+a) cambia el total\
+b) la varianza de los elementos de abajo influye en la percepción de los de arriba\
+c) las barras de abajo se ven más pequeñas\
+d) no importa
+
+**43.** El ThemeRiver…\
+a) apila desde el eje 0\
+b) solo sirve para dos variables\
+c) se centra respecto del valor medio y minimiza la anchura y la inclinación de los bordes\
+d) usa ángulos
+
+**44.** En un treemap…\
+a) la cantidad va al área, el color a la categoría y el sombreado a la jerarquía\
+b) el área es la jerarquía y el color la cantidad\
+c) hay ejes X e Y\
+d) se usan círculos y no es eficiente en espacio
+
+**45.** El MDS (escalado multidimensional)…\
+a) es una red neuronal no supervisada\
+b) agrupa aristas similares\
+c) escala el área de las regiones de un mapa\
+d) proyecta a baja dimensión intentando preservar las distancias (minimiza una función de estrés)
+
+**46.** Frente al cartograma, las diapositivas consideran el mapa coroplético…\
+a) más espectacular y más útil\
+b) menos espectacular pero más útil\
+c) inútil\
+d) equivalente
+
+**47.** El mantra de Shneiderman es…\
+a) explorar, comprender, explicar\
+b) contenido, contexto, construcción\
+c) visión general, zoom y filtrado, detalles bajo demanda\
+d) adquirir, filtrar, representar
+
+**48.** Para descubrir comunidades en un grafo se…\
+a) eliminan aristas en orden decreciente de intermediación\
+b) eliminan los nodos de mayor grado\
+c) añaden aristas entre nodos lejanos\
+d) dibuja un treemap
+
+**ggplot2**
+
+**49.** ggplot2 se basa en…\
+a) la sintaxis de lattice\
+b) los gráficos base de R\
+c) el libro de Tufte (1983)\
+d) la gramática de los gráficos de Wilkinson, implementada por Wickham
+
+**50.** El sistema gráfico de R que crea el gráfico con una sola llamada (`xyplot`, `bwplot`) y fórmula `y ~ x` es…\
+a) base\
+b) lattice\
+c) ggplot2\
+d) grid
+
+**51.** ¿Qué dibuja `ggplot(mpg) + geom_point(aes(displ, hwy, colour = "blue"))`?\
+a) puntos azules sin leyenda\
+b) un error\
+c) puntos del color por defecto (rojizo) con una leyenda «blue»\
+d) puntos negros
+
+**52.** `stat_bin(geom = "bar")` equivale a…\
+a) `geom_bar(stat = "bin")`\
+b) `geom_histogram(stat = "identity")`\
+c) `geom_col()`\
+d) `stat_count(geom = "point")`
+
+**53.** En un histograma, ¿qué `position` pone todas las barras a altura 1 para ver proporciones?\
+a) "stack"\
+b) "dodge"\
+c) "identity"\
+d) "fill"
+
+**54.** Con `scales = "free"` en las facetas se compara…\
+a) de forma absoluta\
+b) de forma relativa\
+c) solo el eje X\
+d) nada: da error
+
+**55.** `cut_number(x, n = 6)` divide x en…\
+a) 6 intervalos de la misma amplitud\
+b) intervalos de amplitud 6\
+c) 6 grupos con aproximadamente el mismo número de puntos\
+d) 6 facetas vacías
+
+**56.** Las tres fases del escalado son…\
+a) transformación, entrenamiento y mapeado\
+b) lectura, filtrado y dibujo\
+c) límites, cortes y etiquetas\
+d) datos, estética y geometría
+
+**57.** `scale_x_continuous(limits = c(10, 20))`…\
+a) hace zoom sin perder datos\
+b) cambia solo las etiquetas\
+c) invierte el eje\
+d) fija el dominio y descarta los valores de fuera (no es un zoom)
+
+**58.** Los sistemas de coordenadas de ggplot2 actúan…\
+a) antes de calcular las estadísticas\
+b) sobre los ejes, una vez calculadas las estadísticas\
+c) solo sobre la leyenda\
+d) sobre los datos originales
+
+**59.** Una tarta en ggplot2 se hace con…\
+a) `geom_pie()`\
+b) `coord_flip()`\
+c) `geom_bar()` + `coord_polar(theta = "y")`\
+d) `facet_wrap()`
+
+**60.** ¿Qué tema tiene fondo blanco y SIN rejilla?\
+a) `theme_classic()`\
+b) `theme_bw()`\
+c) `theme_grey()`\
+d) ninguno de ggplot2
+
+**61.** ¿Cuál NO es una solución al sobredibujado (*overplotting*)?\
+a) puntos más pequeños\
+b) transparencia (`alpha`)\
+c) *jitter* en datos discretos\
+d) aumentar el tamaño de los puntos
+
+**62.** `ggsave()`…\
+a) guarda todos los gráficos de la sesión\
+b) guarda el último gráfico dibujado; el formato lo da la extensión y `dpi` solo afecta a mapas de bits\
+c) solo guarda en PDF\
+d) necesita abrir antes `pdf()`
+
+**plotly**
+
+**63.** Las dos formas de construir un gráfico plotly son…\
+a) `plot_ly()` (o `plot_geo()`, `plot_mapbox()`) y `ggplotly()` sobre un ggplot\
+b) base y lattice\
+c) crosstalk y shiny\
+d) `subplot()` y `bscols()`
+
+**64.** Para fijar un color constante (no mapeado) en plotly se usa…\
+a) `color = "red"`\
+b) `colors = "red"`\
+c) `color = I("red")`\
+d) `fill = "red"`
+
+**65.** Diferencia entre `add_lines()` y `add_paths()`:\
+a) `add_paths` ordena los puntos por x\
+b) `add_lines` une pares (x, y)-(xend, yend)\
+c) son idénticas\
+d) `add_lines` ordena por x antes de unir; `add_paths` respeta el orden de las filas
+
+**66.** `add_histogram()` frente a `add_bars()`:\
+a) `add_histogram` necesita x e y\
+b) en `add_histogram` los contenedores los calcula plotly (una variable); en `add_bars`, el usuario (dos variables)\
+c) `add_bars` admite `xbins`\
+d) son iguales
+
+**67.** En una animación de plotly, `ids` sirve para…\
+a) que las transiciones sean suaves entre objetos con el mismo id\
+b) indicar la variable de los fotogramas\
+c) numerar los fotogramas\
+d) ocultar la leyenda
+
+**68.** Para animar un gráfico de líneas en plotly hay que…\
+a) poner `frame` en `add_lines` y nada más\
+b) usar `animation_slider()`\
+c) preparar un fotograma acumulado por paso (`split` + `accumulate` + `bind_rows`)\
+d) no se puede de ninguna forma
+
+**69.** Diferencia entre highlight y un evento de filtrado:\
+a) ninguna\
+b) el filtrado atenúa la opacidad y el highlight elimina marcas\
+c) el highlight necesita `filter_select()`\
+d) highlight atenúa y añade una capa con la selección; el filtrado elimina marcas y reajusta los ejes
+
+**70.** Para guardar varios widgets compartiendo las librerías se usa…\
+a) `saveWidget(selfcontained = TRUE)`\
+b) `saveWidget(selfcontained = FALSE, libdir = "lib")`\
+c) `partial_bundle(libdir = "lib")`\
+d) `config(format = "svg")`
+
+**71.** plotly trabaja en el lado…\
+a) del cliente; para el servidor hay que combinarlo con shiny\
+b) del servidor\
+c) del servidor, gracias a crosstalk\
+d) que decida el navegador
+
+**72.** Para usar a la vez highlight y filtro, la condición es que…\
+a) las dos variables sean numéricas\
+b) la variable de filtrado sea un subconjunto de la del highlight\
+c) la variable del highlight sea un subconjunto de la de filtrado\
+d) se use leaflet
+
+**73.** ¿Qué widget de crosstalk selecciona un rango numérico?\
+a) `filter_select()`\
+b) `filter_checkbox()`\
+c) `highlight_key()`\
+d) `filter_slider()`
+
+**74.** Principal problema de las herramientas con GUI (Tableau, JMP, GGobi…) según el seminario de plotly:\
+a) son lentas\
+b) lo hecho no se reproduce sin intervención humana y son sistemas cerrados\
+c) no permiten colores\
+d) no dibujan mapas
+
+**75.** `plot_geo()` frente a `plot_mapbox()`:\
+a) `plot_geo` tiene más proyecciones pero mapas más limitados; `plot_mapbox` necesita un token\
+b) `plot_geo` necesita un token\
+c) son iguales\
+d) `plot_mapbox` tiene más proyecciones
+
+</div>
+
+# 9. Soluciones del autotest
+
+<div class="columnas sol">
+
+**1 b**: mismos estadísticos, gráficos muy distintos (Anscombe).\
+**2 d**: estéticos, de contenido y perceptuales.\
+**3 a**: maximizar el ratio datos-tinta (evitar chartjunk).\
+**4 c**: los dos se recuerdan; solo Minard está repleto de información.\
+**5 b**: el diseño es correcto; lo engañoso es **qué** se muestra (el 10 frente al resto, cohortes y no tendencia).\
+**6 a**: luminosidad más que color.\
+**7 d**: RGB (aditivo).\
+**8 c**: cian→rojo, **magenta→verde**, amarillo→azul.\
+**9 b**: los espacios uniformes (CIELAB, CIELUV, Hunter Lab, u'v').\
+**10 a**: divergente, a partir de un punto medio.\
+**11 c**: el color destaca más; la búsqueda multicanal es lenta.\
+**12 d**: destino común.\
+**13 b**: continuidad («incompletos → completos» sería cierre).\
+**14 a**: posición, longitud, ángulo, área.\
+**15 c**: agudos infravalorados, obtusos sobrestimados.\
+**16 d**: nominales: posición, **color**, textura…\
+**17 b**: cuantitativas: …densidad, saturación, **color** (el último).\
+**18 a**: la base 0 no siempre aporta más; hay que ser honesto.\
+**19 c**: Adquisición, Formateado, Filtrado, Minado, Representación, Refinado, Interacción.\
+**20 b**: minado (contexto matemático, límites del dibujo).\
+**21 d**: filtrado.\
+**22 a**: refinado (diseño gráfico).\
+**23 c**: «quiero saber qué hay ahí / qué significa» son erróneas.\
+**24 b**: separar campos → partes aisladas.\
+**25 d**: no siempre las siete; las decisiones tardías vuelven atrás; prohibida la cadena de montaje.\
+**26 a**: simplificar (menos detalle, más información).\
+**27 c**: reescalar permite mostrar lo que uno quiere (y correlaciones espurias).\
+**28 b**: indexar las dos series y mostrar la diferencia; los ejes rotos no son aplicables aquí.\
+**29 d**: dispersión empleados-ingresos coloreada por Mayer y unida en el tiempo.\
+**30 a**: categorías ordenadas con una paleta no secuencial.\
+**31 c**: se pierde la noción de parte de un total → barra apilada única.\
+**32 b**: contenido, contexto, construcción y diseño.\
+**33 d**: exploratorios: esenciales, efímeros, dinámicos.\
+**34 a**: abducción (busca el porqué; puede ser cierto o no).\
+**35 c**: inducción.\
+**36 b**: científica.\
+**37 a**: storytelling. (b es presentación; c es interactiva.)\
+**38 d**: líneas.\
+**39 b**: posición y longitud.\
+**40 a**: coordenadas paralelas.\
+**41 d**: mosaico = tablas de contingencia.\
+**42 b**: la varianza de abajo afecta a la percepción de arriba.\
+**43 c**: ThemeRiver centrado en la media.\
+**44 a**: área = cantidad, color = categoría, sombreado = jerarquía. (d es circle packing.)\
+**45 d**: MDS preserva distancias (función de estrés). (a es SOM; b es edge bundling; c es cartograma.)\
+**46 b**: la coropleta es menos espectacular pero más útil.\
+**47 c**: visión general → zoom y filtrado → detalles bajo demanda.\
+**48 a**: quitar aristas de mayor a menor intermediación.\
+**49 d**: Wilkinson (2005) + Wickham.\
+**50 b**: lattice.\
+**51 c**: dentro de `aes` es un dato: color por defecto y leyenda «blue».\
+**52 a**: stat + geom = capa.\
+**53 d**: "fill".\
+**54 b**: libres = relativa; fijas = absoluta.\
+**55 c**: mismo número de puntos (cut_interval: misma amplitud).\
+**56 a**: transformación, entrenamiento, mapeado.\
+**57 d**: `limits` descarta datos; no es zoom.\
+**58 b**: sobre los ejes, después de las stats.\
+**59 c**: barra + coordenadas polares con theta = "y".\
+**60 a**: `theme_classic()`. (`theme_bw()` tiene rejilla.)\
+**61 d**: agrandar los puntos empeora el solapamiento.\
+**62 b**: guarda el último gráfico; la extensión da el formato.\
+**63 a**: `plot_ly()` o `ggplotly()`.\
+**64 c**: `I("red")`; sin `I()`, "red" se trata como un dato.\
+**65 d**: `add_lines` ordena por x.\
+**66 b**: histogram calcula; bars recibe los datos ya calculados.\
+**67 a**: `ids` = transición suave; `frame` = fotograma.\
+**68 c**: no hay animación de líneas: se acumulan los fotogramas.\
+**69 d**: highlight atenúa y añade capa; filtro elimina y reajusta.\
+**70 b**: `selfcontained = FALSE` + `libdir`.\
+**71 a**: cliente; servidor con shiny.\
+**72 c**: highlight ⊂ filtro (país ⊂ continente).\
+**73 d**: `filter_slider()`.\
+**74 b**: no reproducibles y cerradas.\
+**75 a**: geo: más proyecciones; mapbox: token y estilos.
+
+</div>
